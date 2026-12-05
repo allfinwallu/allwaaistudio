@@ -1,4 +1,4 @@
-/* videoRenderer.js v3.2 (Safari iOS/iPadOS Fix)
+/* videoRenderer.js v3.3 (HD 720x1280 + Safari iOS/iPadOS Fix + Dewi Presenter + Klip Veo)
    Latar gambar AI / klip Veo (pan/zoom + partikel) + pembawa narasi kartun (mulut ikut suara) + subtitle + musik -> MP4/WebM
    scene: {text,img,clip,buf,who}
    const {blob,ext}=await new VideoRenderer().render(scenes, persen=>{}, {mood:'santai'}) */
@@ -15,7 +15,7 @@ const PRESENTERS={
 const MOODS={santai:{bpm:84,sc:[0,2,4,7,9],root:220},semangat:{bpm:122,sc:[0,2,4,7,9],root:261.6},tenang:{bpm:64,sc:[0,3,5,7,10],root:196},tanpa:null};
 const SK='#f2c9a0';
 class VideoRenderer{
- constructor(w=540,h=960){this.w=w;this.h=h}
+ constructor(w=720,h=1280){this.w=w;this.h=h}
  wrap(g,t,mw){const ws=t.split(' ');let l='';const ls=[];ws.forEach(w=>{const n=l?l+' '+w:w;if(g.measureText(n).width>mw&&l){ls.push(l);l=w}else l=n});ls.push(l);return ls}
  env(s,fps=30){if(s.env||!s.buf)return s.env;const d=s.buf.getChannelData(0),win=s.buf.sampleRate/fps|0,n=Math.ceil(d.length/win),e=new Float32Array(n);let mx=.0001;
   for(let i=0;i<n;i++){let a=0;const st=i*win,en=Math.min(d.length,st+win);for(let k=st;k<en;k+=4)a+=d[k]*d[k];e[i]=Math.sqrt(a/((en-st)/4||1));mx=Math.max(mx,e[i])}
@@ -50,8 +50,8 @@ class VideoRenderer{
   const cl=s.clip&&s.clip.readyState>=2?s.clip:null,src=cl||s.img;
   if(src){const sw=cl?cl.videoWidth:src.width,sh=cl?cl.videoHeight:src.height,z=cl?1.02:1.18+.1*p,r=Math.max(w/sw,h/sh)*z,iw=sw*r,ih=sh*r,dx=cl?0:(p-.5)*w*.1*-side;g.drawImage(src,(w-iw)/2+dx,(h-ih)/2,iw,ih)}
   else{const gr=g.createLinearGradient(0,0,w,h);gr.addColorStop(0,['#ff7a3d','#6a5acd','#0ea5e9','#ec4899','#16a34a'][i%5]);gr.addColorStop(1,'#222');g.fillStyle=gr;g.fillRect(0,0,w,h)}
-  for(let k=0;k<12;k++){const sp=.3+(k%4)*.25,x=(k*97+t*18*sp+i*41)%(w+60)-30,y=h-((k*151+t*30*sp)%(h+60))+30;g.fillStyle=`rgba(255,255,255,${.1+.08*(k%3)})`;g.beginPath();g.arc(x,y,6+(k%4)*7,0,7);g.fill()}
-  for(let k=0;k<7;k++)this.sparkle(g,(k*131+i*57)%w,(k*89+i*113)%(h*.5)+40,5+(k%3)*3,.45+.45*Math.sin(t*3+k*2));
+  for(let k=0;k<6;k++){const sp=.3+(k%4)*.25,x=(k*97+t*18*sp+i*41)%(w+60)-30,y=h-((k*151+t*30*sp)%(h+60))+30;g.fillStyle=`rgba(255,255,255,${.05+.04*(k%3)})`;g.beginPath();g.arc(x,y,(6+(k%4)*7)*w/540,0,7);g.fill()}
+  for(let k=0;k<7;k++)this.sparkle(g,(k*131+i*57)%w,(k*89+i*113)%(h*.5)+40,(5+(k%3)*3)*w/540,.45+.45*Math.sin(t*3+k*2));
   const bg=g.createLinearGradient(0,h*.6,0,h);bg.addColorStop(0,'rgba(0,0,0,0)');bg.addColorStop(1,'rgba(0,0,0,.7)');g.fillStyle=bg;g.fillRect(0,h*.6,w,h*.4);
   const P=PRESENTERS[s.who]||PRESENTERS.allfin;let mo;
   if(s.buf){const e=this.env(s),k=Math.floor((el-.2)*30);mo=k>=0&&k<e.length?e[k]:0}else mo=el<3.5?(Math.sin(t*14)+1)/2*.8:0;
@@ -67,7 +67,7 @@ class VideoRenderer{
   for(let i=0,t=0;t<total;i++,t+=step){const lead=M.root*2*Math.pow(2,M.sc[(i*3+(i>>2))%M.sc.length]/12),notes=[[lead,'triangle',.5]];if(i%4==0)notes.push([M.root/2*Math.pow(2,M.sc[(i>>2)%M.sc.length]/12),'sine',1]);
    notes.forEach(([f,ty,v])=>{if(ty=='triangle'&&i%3==2)return;const o=ctx.createOscillator(),e=ctx.createGain();o.type=ty;o.frequency.value=f;const a=t0+t;e.gain.setValueAtTime(0,a);e.gain.linearRampToValueAtTime(v,a+.02);e.gain.exponentialRampToValueAtTime(.001,a+step*(ty=='sine'?3.5:1.6));o.connect(e);e.connect(mg);o.start(a);o.stop(a+step*3.6)})}}
  async render(scenes,onP,opt={}){
-  const{w,h}=this,cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');
+  const{w,h}=this,cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');g.imageSmoothingQuality='high';
   // Pakai ulang AudioContext dari AIPipeline agar tidak terkunci (suspended) di Safari iOS/iPadOS
   const shared=window.AIPipeline&&typeof AIPipeline.audioCtx==='function'?AIPipeline.audioCtx():null;
   const ctx=shared||new (window.AudioContext||window.webkitAudioContext)();
@@ -80,7 +80,7 @@ class VideoRenderer{
   if(!mt)throw new Error('Browser tidak mendukung MediaRecorder');
   dst.stream.getAudioTracks().forEach(t=>st.addTrack(t));
   let rc;
-  try{rc=new MediaRecorder(st,{mimeType:mt,videoBitsPerSecond:4e6})}
+  try{rc=new MediaRecorder(st,{mimeType:mt,videoBitsPerSecond:6e6})}
   catch(e){rc=new MediaRecorder(st,{mimeType:mt})}
   const ch=[];rc.ondataavailable=e=>e.data.size&&ch.push(e.data);
   const stopped=new Promise(r=>rc.onstop=r);

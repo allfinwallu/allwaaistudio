@@ -1,14 +1,18 @@
-/* aiPipeline.js v2 - Ide (Rida) -> Naskah (Ayi) -> Storyboard (Sarmain) -> Gambar (Ikhsan/Pollinations) -> Suara (Syifa/Puter.js)
-   Endpoint dan gaya ada di CFG/STYLES supaya mudah diganti. Fungsi *One dipakai untuk revisi per adegan. */
+/* aiPipeline.js v3.2 (HD 720x1280 + Flux + Storyboard Konteks + Safari AudioContext)
+   Ide (Rida) -> Naskah (Ayi) -> Storyboard (Sarmain) -> Gambar (Ikhsan/Pollinations) -> Suara (Syifa/Puter.js) */
 const CFG={
  textUrl:'https://text.pollinations.ai/',
  imgUrl:'https://image.pollinations.ai/prompt/',
- imgW:540,imgH:960,imgTimeout:40000,scenes:5
+ imgW:720,imgH:1280,imgTimeout:60000,imgTries:3,scenes:5
 };
 const STYLES={'Kartun 3D':'cartoon 3d illustration, vibrant colors, no text','Anime':'anime style illustration, vivid colors, no text','Realistis':'cinematic realistic photo, dramatic lighting, no text','Flat minimalis':'flat vector illustration, clean minimal shapes, no text'};
 const AIPipeline={
  ctx:null,
- audioCtx(){return this.ctx||(this.ctx=new (window.AudioContext||window.webkitAudioContext)())},
+ audioCtx(){
+  if(!this.ctx)this.ctx=new (window.AudioContext||window.webkitAudioContext)();
+  if(this.ctx.state==='suspended')this.ctx.resume().catch(()=>{});
+  return this.ctx;
+ },
  async chat(prompt){
   try{if(window.puter){const r=await puter.ai.chat(prompt);const t=typeof r==='string'?r:(r?.message?.content?.[0]?.text??r?.message?.content??r?.text);if(t)return String(t)}}catch(e){console.warn('puter chat gagal',e)}
   try{const r=await fetch(CFG.textUrl+encodeURIComponent(prompt));if(r.ok)return await r.text()}catch(e){console.warn('pollinations text gagal',e)}
@@ -26,13 +30,19 @@ const AIPipeline={
  async reviseScene(text,ins){
   const t=await this.chat(`Tulis ulang narasi satu adegan video ini sesuai instruksi "${ins}". Narasi: "${text}". Balas HANYA teks narasi barunya, 1-2 kalimat.`);
   return t?t.trim().replace(/^["'\[]+|["'\]]+$/g,''):null},
- async storyboard(texts){ // kembalikan prompt gambar (Inggris) per adegan
-  const a=this.parse(await this.chat(`Untuk tiap adegan naskah berikut, tulis prompt gambar LATAR singkat dalam bahasa Inggris (pemandangan atau suasana saja, tanpa orang, tanpa teks). Naskah: ${JSON.stringify(texts)}. Balas HANYA array JSON string.`)||'');
-  return texts.map((s,i)=>a&&a[i]?String(a[i]):s)},
- image(prompt,style='Kartun 3D'){return new Promise(res=>{const im=new Image();im.crossOrigin='anonymous';const t=setTimeout(()=>res(null),CFG.imgTimeout);
-  im.onload=()=>{clearTimeout(t);res(im)};im.onerror=()=>{clearTimeout(t);res(null)};
-  im.src=`${CFG.imgUrl}${encodeURIComponent(prompt+', '+(STYLES[style]||''))}?width=${CFG.imgW}&height=${CFG.imgH}&nologo=true&seed=${Math.random()*99999|0}`})},
- async veoPrompts(texts,style='Kartun 3D'){ // prompt klip Veo (Inggris) siap tempel ke Gemini
+ async storyboard(texts,ctx=''){
+  const q=`Kamu sutradara video pendek. Topik video: "${ctx}". Untuk TIAP adegan narasi di bawah, tulis satu prompt gambar dalam bahasa Inggris (20-35 kata) yang menggambarkan PERSIS apa yang diceritakan narasi itu: subjek utama, tempat, suasana, sudut kamera. Jaga dunia visual dan tokoh tetap konsisten antar adegan. Tanpa teks, tanpa logo, tanpa watermark. Narasi: ${JSON.stringify(texts)}. Balas HANYA array JSON berisi ${texts.length} string.`;
+  let a=null;for(let k=0;k<2&&!a;k++)a=this.parse(await this.chat(q)||'');
+  return texts.map((s,i)=>a&&a[i]?String(a[i]):`${ctx}, scene ${i+1} of ${texts.length}, cinematic composition, dramatic lighting`)},
+ async image(prompt,style='Kartun 3D'){
+  const full=`${prompt}, ${STYLES[style]||''}, vertical composition, highly detailed, sharp focus`;
+  for(let k=0;k<(CFG.imgTries||1);k++){
+   const im=await new Promise(res=>{const im=new Image();im.crossOrigin='anonymous';const t=setTimeout(()=>res(null),CFG.imgTimeout);
+    im.onload=()=>{clearTimeout(t);res(im)};im.onerror=()=>{clearTimeout(t);res(null)};
+    im.src=`${CFG.imgUrl}${encodeURIComponent(full)}?width=${CFG.imgW}&height=${CFG.imgH}&model=flux&nologo=true&seed=${Math.random()*99999|0}`});
+   if(im)return im}
+  return null},
+ async veoPrompts(texts,style='Kartun 3D'){
   const a=this.parse(await this.chat(`Untuk tiap adegan narasi berikut, tulis satu prompt Inggris untuk membuat klip video vertikal 9:16 berdurasi 8 detik, gaya "${style}", gerakan kamera sinematik, tanpa teks di layar dan tanpa dialog. Narasi: ${JSON.stringify(texts)}. Balas HANYA array JSON string.`)||'');
   return texts.map((s,i)=>a&&a[i]?String(a[i]):`${s} - cinematic vertical 9:16 video, 8 seconds, ${style}, smooth camera movement, no on-screen text, no speech`)},
  async voiceOne(text,who){

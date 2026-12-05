@@ -23,7 +23,7 @@ select{padding:9px;border-radius:10px;border:1px solid var(--bd);background:var(
 .vrow{border:1px solid var(--bd);border-radius:12px;padding:10px;margin-top:8px}.vp{font-size:12px;color:var(--mut);margin:6px 0;white-space:pre-wrap}.vrow .row{flex-wrap:wrap}
 video{width:100%;max-height:60vh;border-radius:12px;background:#000}
 </style></head><body>
-<header><h1>🏢 Kantor AI Video Studio <small style="font-size:12px;color:var(--ac)">v3.1</small></h1><p>Dari ide sampai video siap unduh. Dua titik cek: naskah dan video.</p></header>
+<header><h1>🏢 Kantor AI Video Studio <small style="font-size:12px;color:var(--ac)">v4.2</small></h1><p>Dari ide sampai video HD siap unduh. Dua titik cek: naskah dan video.</p></header>
 <main>
 <div class="card"><canvas id="o" width="1600" height="900"></canvas></div>
 <div class="card"><input id="topic" placeholder="Topik video, contoh: usaha barbershop"><button id="go">Mulai kerja</button><div class="opt"><label>Gaya <select id="style"></select></label><label>Musik <select id="mood"><option value="santai">Santai</option><option value="semangat">Semangat</option><option value="tenang">Tenang</option><option value="tanpa">Tanpa musik</option></select></label></div><div id="qline" style="font-size:12px;color:var(--mut);margin-top:6px"></div><div id="ideas"></div><div id="stat"></div></div>
@@ -50,7 +50,7 @@ video{width:100%;max-height:60vh;border-radius:12px;background:#000}
 const $=s=>document.querySelector(s),stat=t=>$('#stat').textContent=t;
 const off=new OfficeEngine($('#o'));off.start();
 Object.keys(STYLES).forEach(k=>$('#style').add(new Option(k,k)));
-let topic='',idea='',S=[],busy=0; // S: [{text,prompt,img,buf,dT,dI}]
+let topic='',idea='',S=[],busy=0; // S: [{text,prompt,img,clip,buf,who,dT,dI,dV}]
 const mk=(t,i=0)=>({text:t,who:['allfin','nurma'][i%2],dT:1,dI:1,dV:1}),GEN=k=>PRESENTERS[k].f?1:0;
 $('#style').onchange=()=>S.forEach(s=>s.dI=1);
 $('#go').onclick=async()=>{topic=$('#topic').value.trim();if(!topic)return $('#topic').focus();
@@ -65,14 +65,15 @@ $('#ok').onclick=async()=>{const L=$('#txt').value.split('\n').map(s=>s.trim()).
  S=L.map((t,i)=>{const o=S[i];if(o&&o.text===t)return o;const n=mk(t,i);if(o)n.who=o.who;return n});$('#dS').close();off.rest('allfin');await produce()};
 async function produce(){if(busy)return;busy=1;$('#rerender').disabled=1;try{
  const T=S.filter(s=>s.dT);
- if(T.length){off.work('sarmain','Storyboard…');stat('Sarmain menyusun storyboard…');const p=await AIPipeline.storyboard(T.map(s=>s.text));T.forEach((s,i)=>{s.prompt=p[i];s.dT=0});off.rest('sarmain')}
+ if(T.length){off.work('sarmain','Storyboard…');stat('Sarmain menyusun storyboard…');const p=await AIPipeline.storyboard(T.map(s=>s.text),[topic,idea].filter(Boolean).join(' - '));T.forEach((s,i)=>{s.prompt=p[i];s.dT=0});off.rest('sarmain')}
  const I=S.filter(s=>s.dI);let n=0;
  if(I.length){off.work('ikhsan','Gambar');for(const s of I){n++;off.say('ikhsan',`Gambar ${n}/${I.length}`);stat(`Ikhsan membuat gambar latar ${n}/${I.length} (Pollinations)…`);s.img=await AIPipeline.image(s.prompt,$('#style').value);s.dI=0}off.rest('ikhsan')}
  const V=S.filter(s=>s.dV);n=0;
  if(V.length){off.work('syifa','Rekam suara');for(const s of V){n++;off.say('syifa',`Suara ${n}/${V.length}`);stat(`Syifa membuat suara ${n}/${V.length} (Puter.js)…`);s.buf=await AIPipeline.voiceOne(s.text,s.who);s.env=null;s.dV=0}off.rest('syifa')}
- const miss=S.filter(s=>!s.img).length+S.filter(s=>!s.buf).length;
+ const miss=S.filter(s=>!s.img&&!s.clip).length+S.filter(s=>!s.buf).length;
  off.work('bima','Render 0%');
  const{blob,ext}=await new VideoRenderer().render(S,p=>{off.say('bima','Render '+p+'%');stat('Bima merender video '+p+'%…')},{mood:$('#mood').value});off.rest('bima');
+ if($('#v').src&&$('#v').src.startsWith('blob:'))URL.revokeObjectURL($('#v').src);
  const url=URL.createObjectURL(blob);$('#v').src=url;$('#dl').href=url;$('#dl').download='video-kantor-ai.'+ext;rows();
  stat(miss?`Video jadi. ${miss} gambar/suara gagal dibuat dan diganti cadangan.`:'Video jadi!');off.work('allfin','Cek video');$('#dV').showModal();
 }catch(e){console.error(e);['sarmain','ikhsan','syifa','bima'].forEach(k=>off.rest(k));stat('Gagal: '+e.message)}finally{busy=0;$('#rerender').disabled=0}}
@@ -110,8 +111,9 @@ function veoRows(){qRoll();qUI();const box=$('#veoRows');box.textContent='';
   vp.textContent=s.vp||'(klik "Siapkan semua prompt")';tag.textContent=s.clip?'klip terpasang ✓':'';
   Q.accs.forEach((a,k)=>ac.add(new Option(a.n+' (sisa '+qLeft(a)+')',k)));ac.value=Math.max(0,Q.accs.findIndex(a=>qLeft(a)>0));
   r.querySelector('.cp').onclick=()=>{if(!s.vp)return;navigator.clipboard&&navigator.clipboard.writeText(s.vp);tag.textContent='prompt disalin'};
-  r.querySelector('.rm').onclick=()=>{s.clip=null;tag.textContent='klip dilepas'};
-  fl.onchange=async()=>{const f=fl.files[0];if(!f)return;const v=document.createElement('video');v.muted=true;v.loop=true;v.playsInline=true;v.preload='auto';v.src=URL.createObjectURL(f);
+  r.querySelector('.rm').onclick=()=>{if(s.clip&&s.clip.src&&s.clip.src.startsWith('blob:'))URL.revokeObjectURL(s.clip.src);s.clip=null;tag.textContent='klip dilepas'};
+  fl.onchange=async()=>{const f=fl.files[0];if(!f)return;if(s.clip&&s.clip.src&&s.clip.src.startsWith('blob:'))URL.revokeObjectURL(s.clip.src);
+   const v=document.createElement('video');v.muted=true;v.loop=true;v.playsInline=true;v.preload='auto';v.src=URL.createObjectURL(f);
    await new Promise(res=>{v.onloadeddata=res;v.onerror=res;setTimeout(res,8000)});s.clip=v;const a=Q.accs[+ac.value];a.used++;qSave();tag.textContent='klip terpasang ✓';dewiSay('Klip adegan '+(i+1)+': '+a.n.split(' ')[0]+' sisa '+qLeft(a));qUI()};
   box.append(r)})}
 $('#vpGo').onclick=async()=>{if(!S.length)return;off.work('sarmain','Prompt Veo…');const p=await AIPipeline.veoPrompts(S.map(s=>s.text),$('#style').value);p.forEach((t,i)=>{if(S[i])S[i].vp=t});off.rest('sarmain');veoRows()};

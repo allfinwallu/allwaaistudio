@@ -1,17 +1,20 @@
-/* officeEngine.js v4.1 - Kantor AI 3D Cutaway + Grid A* Pathfinding (Anti Tembus Tembok & Furnitur)
-   Kompatibel 100% dengan index.html v2, v3, v3.1:
+/* officeEngine.js v4.2 - Kantor AI 3D Cutaway + Grid A* Pathfinding + Jadwal Sholat Realtime (WIB) + Jalan Lebih Santai
+   Kompatibel 100% dengan index.html v2, v3, v3.1, v4.2:
    const off = new OfficeEngine(canvas);
    off.start();
    off.work('ayi', 'Nulis naskah...');
    off.say('bima', 'Render 50%');
    off.rest('ayi');
 
-   Tips debug: jalankan `off.debugGrid = true` di console browser untuk melihat area tembok/furnitur (merah) dan rute jalan (biru).
+   Helper opsional di console:
+   - off.testPrayer('Dzuhur') -> simulasi waktu sholat sekarang
+   - off.testPrayer(null)     -> kembali ke jam realtime
+   - off.debugGrid = true     -> tampilkan grid tembok/furnitur & rute A*
 */
 (() => {
   const GW = 64, GH = 36; // Grid navigasi 16:9
 
-  // Area terlarang (tembok, sekat kaca, meja, sofa, mesin arcade, bar kopi, kolam air) dalam koordinat normalisasi [x1, y1, x2, y2]
+  // Area terlarang (tembok, sekat kaca, meja, sofa, mesin arcade, bar kopi, kolam air) [x1, y1, x2, y2]
   const BLOCKS = [
     // Batas luar bangunan
     [0.00, 0.00, 1.00, 0.14],
@@ -88,7 +91,6 @@
     return gx >= 0 && gx < GW && gy >= 0 && gy < GH && GRID[gy * GW + gx] === 0;
   }
 
-  // Cari sel terdekat yang bisa dilewati jika titik tujuan sedikit menyentuh furnitur
   function nearestWalkable(gx, gy) {
     if (isWalkable(gx, gy)) return [gx, gy];
     for (let r = 1; r <= 6; r++) {
@@ -138,7 +140,6 @@
       for (const [dx, dy, cost] of dirs) {
         const nx = cx + dx, ny = cy + dy;
         if (!isWalkable(nx, ny)) continue;
-        // Cegah potong sudut tembok/furnitur saat jalan diagonal
         if (dx !== 0 && dy !== 0 && (!isWalkable(cx + dx, cy) || !isWalkable(cx, cy + dy))) continue;
         const nIdx = ny * GW + nx;
         if (closed[nIdx]) continue;
@@ -162,7 +163,6 @@
     }
     raw.reverse();
 
-    // Sederhanakan titik lurus agar gerakan karakter halus
     const smooth = [];
     for (let i = 0; i < raw.length; i++) {
       if (i > 0 && i < raw.length - 1) {
@@ -175,7 +175,27 @@
     return smooth;
   }
 
-  // Titik istirahat di tiap ruangan (semua berada di area lantai kosong)
+  // Jadwal Sholat default (WIB - Serang/Banten, menit dari 00:00 + durasi berjamaah dalam menit)
+  const DEFAULT_PRAYERS = [
+    { name: 'Subuh',   time: '04:20', dur: 20 },
+    { name: 'Dzuhur',  time: '11:55', dur: 25 },
+    { name: 'Ashar',   time: '15:18', dur: 20 },
+    { name: 'Maghrib', time: '18:02', dur: 20 },
+    { name: 'Isya',    time: '19:16', dur: 20 }
+  ];
+
+  function toMinutes(hhmm) {
+    const [h, m] = String(hhmm).split(':').map(Number);
+    return (h || 0) * 60 + (m || 0);
+  }
+
+  // 9 posisi shaf rapi di karpet Musala
+  const MUSALA_SHAF = [
+    { x: 0.750, y: 0.710 }, // Imam
+    { x: 0.700, y: 0.755 }, { x: 0.735, y: 0.755 }, { x: 0.770, y: 0.755 }, { x: 0.805, y: 0.755 }, // Shaf 1
+    { x: 0.700, y: 0.825 }, { x: 0.735, y: 0.825 }, { x: 0.770, y: 0.825 }, { x: 0.805, y: 0.825 }  // Shaf 2
+  ];
+
   const REST_SPOTS = [
     // Ruang Santai
     { room: 'santai', x: 0.225, y: 0.720 },
@@ -189,17 +209,16 @@
     { room: 'ngopi',  x: 0.560, y: 0.795 },
     { room: 'ngopi',  x: 0.615, y: 0.795 },
     { room: 'ngopi',  x: 0.495, y: 0.690 },
-    // Musala (area karpet hijau)
+    // Musala
     { room: 'musala', x: 0.705, y: 0.755 },
     { room: 'musala', x: 0.755, y: 0.755 },
     { room: 'musala', x: 0.795, y: 0.755 },
     { room: 'musala', x: 0.755, y: 0.835 },
-    // Kolam Renang (area pinggir kolam)
+    // Kolam Renang
     { room: 'kolam',  x: 0.915, y: 0.585 },
     { room: 'kolam',  x: 0.940, y: 0.610 }
   ];
 
-  // Titik kerja tiap karyawan (posisi kursi di depan meja / area kerja masing-masing)
   const CAST = {
     allfin:  { n: 'Allfin',  col: '#2f6fed', hr: '#1e1e26', acc: 'tie',     dot: '#16a34a', w: [0.740, 0.315] },
     rida:    { n: 'Rida',    col: '#f59e0b', hr: '#4a2c18', acc: 'glasses', dot: '#16a34a', w: [0.875, 0.315] },
@@ -359,6 +378,17 @@
       this._raf = 0;
       this.debugGrid = false;
 
+      // Kecepatan jalan lebih santai & natural
+      this.walkSpeed = opt.walkSpeed || 0.00145;
+
+      // Jadwal Sholat Realtime (default Serang/Banten, otomatis sync ke Aladhan API jika online)
+      this.prayers = DEFAULT_PRAYERS.map(p => ({ ...p }));
+      this.activePrayer = null;
+      this._forcedPrayer = null;
+      this._lastPrayerCheck = 0;
+      this._clockLabel = '';
+      this._fetchPrayerTimes(opt.city || 'Serang', opt.country || 'Indonesia');
+
       this._loadBg(opt.bgUrl || 'office-bg.jpg', opt.bgFallback || 'office-bg.png');
 
       Object.entries(CAST).forEach(([id, p], i) => {
@@ -366,12 +396,90 @@
         if (opt.useExternalSprites) this.setSprite(id, `sprites/${id}.png`);
         const spot = REST_SPOTS[(i * 2) % REST_SPOTS.length];
         this.a[id] = {
-          ...p, id,
+          ...p, id, idx: i,
           x: spot.x, y: spot.y,
-          path: [], busy: 0, txt: '',
+          path: [], busy: 0, praying: 0, txt: '',
           wait: 90 + i * 55, facing: 1
         };
       });
+    }
+
+    async _fetchPrayerTimes(city, country) {
+      try {
+        const res = await fetch(`https://api.aladhan.com/v1/timingsByCity?city=${encodeURIComponent(city)}&country=${encodeURIComponent(country)}&method=20`);
+        if (!res.ok) return;
+        const j = await res.json();
+        const tm = j?.data?.timings;
+        if (!tm) return;
+        const clean = s => String(s).slice(0, 5);
+        this.prayers = [
+          { name: 'Subuh',   time: clean(tm.Fajr),    dur: 20 },
+          { name: 'Dzuhur',  time: clean(tm.Dhuhr),   dur: 25 },
+          { name: 'Ashar',   time: clean(tm.Asr),     dur: 20 },
+          { name: 'Maghrib', time: clean(tm.Maghrib), dur: 20 },
+          { name: 'Isya',    time: clean(tm.Isha),    dur: 20 }
+        ];
+      } catch (e) { /* tetap pakai jadwal default Serang WIB */ }
+    }
+
+    testPrayer(name) {
+      this._forcedPrayer = name || null;
+      this._lastPrayerCheck = 0;
+      this._updatePrayerSchedule(performance.now());
+    }
+
+    _updatePrayerSchedule(nowMs) {
+      if (nowMs - this._lastPrayerCheck < 1000) return;
+      this._lastPrayerCheck = nowMs;
+
+      const d = new Date();
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      const mins = d.getHours() * 60 + d.getMinutes();
+      const isFriday = d.getDay() === 5;
+
+      let current = null;
+      let nextP = null;
+
+      if (this._forcedPrayer) {
+        current = { name: this._forcedPrayer };
+      } else {
+        for (const p of this.prayers) {
+          const start = toMinutes(p.time);
+          const dur = (isFriday && p.name === 'Dzuhur') ? 40 : p.dur;
+          if (mins >= start && mins < start + dur) {
+            current = { name: (isFriday && p.name === 'Dzuhur') ? 'Jumat' : p.name, time: p.time };
+            break;
+          }
+          if (!nextP && start > mins) nextP = p;
+        }
+        if (!nextP) nextP = this.prayers[0];
+      }
+
+      this._clockLabel = current
+        ? `\u{1F552} ${hh}:${mm} \u2022 \u{1F54C} Waktu ${current.name}`
+        : `\u{1F552} ${hh}:${mm} \u2022 \u{1F54C} ${nextP.name} ${nextP.time}`;
+
+      const prevName = this.activePrayer ? this.activePrayer.name : null;
+      const curName = current ? current.name : null;
+      this.activePrayer = current;
+
+      if (curName) {
+        Object.values(this.a).forEach(a => {
+          if (!a.busy && !a.praying) {
+            a.praying = 1;
+            const shaf = MUSALA_SHAF[a.idx % MUSALA_SHAF.length];
+            this._routeTo(a, shaf.x, shaf.y);
+          }
+        });
+      } else if (prevName && !curName) {
+        Object.values(this.a).forEach(a => {
+          if (a.praying) {
+            a.praying = 0;
+            a.wait = 40 + Math.random() * 140;
+          }
+        });
+      }
     }
 
     _loadBg(primary, fallback) {
@@ -407,6 +515,7 @@
       const a = this.a[id];
       if (!a) return;
       a.busy = 1;
+      a.praying = 0;
       a.txt = t || '';
       this._routeTo(a, a.w[0], a.w[1]);
     }
@@ -419,6 +528,11 @@
       a.busy = 0;
       a.txt = '';
       a.wait = 45;
+      if (this.activePrayer) {
+        a.praying = 1;
+        const shaf = MUSALA_SHAF[a.idx % MUSALA_SHAF.length];
+        this._routeTo(a, shaf.x, shaf.y);
+      }
     }
 
     start() {
@@ -436,8 +550,22 @@
       g.beginPath(); g.roundRect(W * 0.04, H * 0.07, W * 0.92, H * 0.85, 14); g.fill(); g.stroke();
     }
 
-    _drawBubble(g, sx, sy, a, W) {
-      const name = a.n, line2 = a.txt;
+    _drawClockBadge(g) {
+      if (!this._clockLabel) return;
+      g.save();
+      g.font = 'bold 11.5px system-ui, sans-serif';
+      const tw = g.measureText(this._clockLabel).width + 20;
+      const bx = 12, by = 10, bh = 24;
+      g.fillStyle = this.activePrayer ? 'rgba(22, 163, 74, 0.92)' : 'rgba(30, 27, 46, 0.82)';
+      g.beginPath(); g.roundRect(bx, by, tw, bh, 12); g.fill();
+      g.fillStyle = '#ffffff';
+      g.textAlign = 'left';
+      g.fillText(this._clockLabel, bx + 10, by + 15.5);
+      g.restore();
+    }
+
+    _drawBubble(g, sx, sy, a, W, customTxt) {
+      const name = a.n, line2 = customTxt !== undefined ? customTxt : a.txt;
       g.save();
       g.font = 'bold 11px system-ui, sans-serif';
       const nw = g.measureText(name).width + 18;
@@ -458,7 +586,7 @@
       g.beginPath(); g.moveTo(tailX - 5, by + bh - 1); g.lineTo(tailX, by + bh + 6); g.lineTo(tailX + 5, by + bh - 1); g.closePath(); g.fill();
       g.beginPath(); g.moveTo(tailX - 5, by + bh); g.lineTo(tailX, by + bh + 6); g.lineTo(tailX + 5, by + bh); g.stroke();
 
-      g.fillStyle = a.busy ? (a.dot || '#16a34a') : '#94a3b8';
+      g.fillStyle = a.praying ? '#16a34a' : (a.busy ? (a.dot || '#16a34a') : '#94a3b8');
       g.beginPath(); g.arc(bx + 11, by + 11, 3.6, 0, Math.PI * 2); g.fill();
 
       g.textAlign = 'left'; g.fillStyle = '#1e1b2e'; g.font = 'bold 11px system-ui, sans-serif';
@@ -471,6 +599,8 @@
     }
 
     draw(t) {
+      this._updatePrayerSchedule(t);
+
       const g = this.g, W = this.LW, H = this.LH;
       g.setTransform(this.cv.width / W, 0, 0, this.cv.height / H, 0, 0);
       g.clearRect(0, 0, W, H);
@@ -488,7 +618,7 @@
       }
 
       const chars = Object.values(this.a);
-      const speed = 0.0024;
+      const speed = this.walkSpeed;
       chars.forEach(a => {
         if (a.path.length) {
           const nxt = a.path[0];
@@ -501,11 +631,11 @@
             a.x += (dx / dist) * speed;
             a.y += (dy / dist) * speed;
           }
-        } else if (!a.busy) {
+        } else if (!a.busy && !a.praying) {
           if (--a.wait < 0) {
             const spot = this.pickRestSpot();
             this._routeTo(a, spot.x, spot.y);
-            a.wait = 240 + Math.random() * 380;
+            a.wait = 280 + Math.random() * 420;
           }
         }
       });
@@ -539,8 +669,8 @@
         }
 
         let frame = 0;
-        if (moving) frame = ((t / 150) | 0) % 2 ? 1 : 2;
-        else if (a.busy) frame = ((t / 260) | 0) % 2 ? 3 : 0;
+        if (moving) frame = ((t / 210) | 0) % 2 ? 1 : 2;
+        else if (a.busy) frame = ((t / 280) | 0) % 2 ? 3 : 0;
 
         if (sp && sp.img) {
           g.save();
@@ -550,7 +680,7 @@
           g.restore();
         }
 
-        if (!a.txt && !a.busy) {
+        if (!a.txt && !a.busy && !a.praying) {
           g.save();
           g.font = 'bold 10px system-ui, sans-serif'; g.textAlign = 'center';
           const tw = g.measureText(a.n).width + 10;
@@ -564,8 +694,13 @@
       chars.forEach(a => {
         if (a.txt || a.busy) {
           this._drawBubble(g, a.x * W, a.y * H - drawH + 10 * scale, a, W);
+        } else if (a.praying && this.activePrayer) {
+          const pTxt = a.path.length ? `Ke Musala (${this.activePrayer.name})` : `Sholat ${this.activePrayer.name} \u{1F54C}`;
+          this._drawBubble(g, a.x * W, a.y * H - drawH + 10 * scale, a, W, pTxt);
         }
       });
+
+      this._drawClockBadge(g);
     }
   }
 
