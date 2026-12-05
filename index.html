@@ -256,6 +256,20 @@ dialog h2{margin:0 0 8px;font-size:18px;font-weight:800}
 .vp{font-size:12px;color:var(--mut);margin:6px 0;white-space:pre-wrap;line-height:1.45}
 .vrow .row{flex-wrap:wrap}
 video{width:100%;max-height:58vh;border-radius:14px;background:#090812;border:1px solid var(--bd)}
+
+.allfin-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.chat-box{margin-top:14px;padding-top:14px;border-top:1px solid var(--bd)}
+.chat-head{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:8px}
+.chat-log{max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:12px;background:var(--bg);border:1px solid var(--bd);font-size:13px}
+.msg{padding:8px 11px;border-radius:11px;line-height:1.42;max-width:92%}
+.msg.me{align-self:flex-end;background:linear-gradient(135deg,var(--ac),var(--ac2));color:#fff;font-weight:600}
+.msg.ai{align-self:flex-start;background:var(--card);border:1px solid var(--bd);color:var(--tx)}
+.msg .who-lbl{display:block;font-size:11px;font-weight:800;color:var(--ac);margin-bottom:2px}
+.msg.me .who-lbl{color:#ffedd5}
+.chat-form{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.chat-form input{flex:1;min-width:190px;padding:9px 12px;font-size:13px}
+.chat-form button{margin:0;padding:9px 15px}
+
 </style></head><body>
 <header>
   <div class="brand-box">
@@ -272,9 +286,38 @@ video{width:100%;max-height:58vh;border-radius:14px;background:#090812;border:1p
  <span class="sec-label">Panel Produksi Konten</span>
  <div class="ctrl-top"><input id="topic" placeholder="Topik video, contoh: usaha barbershop"><button id="go">Mulai kerja</button></div>
  <div class="opt"><label>Gaya <select id="style"></select></label><label>Musik <select id="mood"><option value="santai">Santai</option><option value="semangat">Semangat</option><option value="tenang">Tenang</option><option value="tanpa">Tanpa musik</option></select></label></div>
+ <div class="allfin-bar">
+  <button type="button" class="s" id="wakeBtn">⏰ Allfin Bangunkan Tim</button>
+  <span style="font-size:12px;color:var(--mut)" id="wakeStat"></span>
+ </div>
  <div id="qline"></div>
  <div id="ideas"></div>
  <div id="stat"></div>
+ <div class="chat-box">
+  <div class="chat-head">
+   <span class="sec-label" style="margin:0">💬 Chat Langsung dengan Tim ALLZA STUDIO AI</span>
+   <label style="font-size:12.5px;font-weight:600;color:var(--mut)">Kirim ke:
+    <select id="chatTo">
+     <option value="allfin">Allfin (Koordinator)</option>
+     <option value="rida">Rida (Ide Konten)</option>
+     <option value="ayi">Ayi (Penulis Naskah)</option>
+     <option value="sarmain">Sarmain (Storyboard)</option>
+     <option value="ikhsan">Ikhsan (Gambar AI)</option>
+     <option value="syifa">Syifa (Suara / Dubbing)</option>
+     <option value="dewi">Dewi (Admin Kuota Veo)</option>
+     <option value="bima">Bima (Editor &amp; Video)</option>
+     <option value="nurma">Nurma (Revisi Adegan)</option>
+    </select>
+   </label>
+  </div>
+  <div class="chat-log" id="chatLog">
+   <div class="msg ai"><span class="who-lbl">Allfin</span>Halo! Ketik perintah atau tanya apa saja ke tim ALLZA STUDIO AI. Saya juga bisa bangunkan tim yang tidur atau santai supaya langsung siap kerja.</div>
+  </div>
+  <form class="chat-form" id="chatForm">
+   <input id="chatInp" placeholder="Contoh: Bangun semua, kita buat konten barbershop / Ayi buatkan hook adegan 1...">
+   <button type="submit" id="chatSend">Kirim</button>
+  </form>
+ </div>
 </div>
 </main>
 
@@ -372,4 +415,89 @@ $('#vpGo').onclick=async()=>{if(!S.length)return;off.work('sarmain','Prompt Veo�
 $('#veoBtn').onclick=()=>{veoRows();dewiSay();$('#dVeo').showModal()};
 $('#veoClose').onclick=()=>{$('#dVeo').close()};
 setTimeout(()=>dewiSay(),1500);
+
+/* ===== Allfin Bangunkan Tim + Chat Interaktif dengan AI ===== */
+const ROLES = {
+  allfin:  'Koordinator Studio (cek naskah, cek video, & membangunkan tim)',
+  rida:    'Ide & Konsep Konten Viral',
+  ayi:     'Penulis Naskah Narasi Video',
+  sarmain: 'Sutradara Storyboard & Prompt Visual/Veo',
+  ikhsan:  'Visual Artist Gambar AI (Pollinations)',
+  syifa:   'Voiceover & Dubbing Suara (Puter.js)',
+  dewi:    'Admin Kuota Veo & Klip Manual',
+  bima:    'Video Editor & Renderer MP4/WebM',
+  nurma:   'Revisi Naskah & Penyempurnaan Adegan'
+};
+
+function appendChat(sender, text, isMe = false) {
+  const log = $('#chatLog');
+  if (!log) return;
+  const d = document.createElement('div');
+  d.className = 'msg ' + (isMe ? 'me' : 'ai');
+  const w = document.createElement('span');
+  w.className = 'who-lbl';
+  w.textContent = sender;
+  d.appendChild(w);
+  d.appendChild(document.createTextNode(text));
+  log.appendChild(d);
+  log.scrollTop = log.scrollHeight;
+}
+
+$('#wakeBtn').onclick = async () => {
+  AIPipeline.audioCtx();
+  $('#wakeBtn').disabled = 1;
+  $('#wakeStat').textContent = 'Allfin sedang membangunkan tim...';
+  if (typeof off.wakeAll === 'function') {
+    off.wakeAll('Ayo bangun & siap kerja!');
+  } else {
+    off.work('allfin', 'Bangun semua, siap kerja!');
+    ['rida','ayi','sarmain','ikhsan','syifa','dewi','bima','nurma'].forEach((id, k) => {
+      setTimeout(() => { off.work(id, 'Sudah bangun!'); setTimeout(() => off.rest(id), 2200); }, 250 * k);
+    });
+  }
+  appendChat('Allfin', 'Pagi/siang tim! Ayo bangun semuanya—kita siapkan produksi konten di ALLZA STUDIO AI. Siapa yang sudah siap?', false);
+  setTimeout(() => {
+    off.rest('allfin');
+    $('#wakeStat').textContent = 'Tim sudah dibangunkan oleh Allfin.';
+    $('#wakeBtn').disabled = 0;
+  }, 2400);
+};
+
+$('#chatForm').onsubmit = async (ev) => {
+  ev.preventDefault();
+  const inp = $('#chatInp');
+  const msg = inp.value.trim();
+  if (!msg) return;
+  AIPipeline.audioCtx();
+  const target = $('#chatTo').value || 'allfin';
+  const targetName = ROLES[target] ? $('#chatTo').selectedOptions[0].text.split(' (')[0] : 'Allfin';
+  inp.value = '';
+  appendChat('Kamu → ' + targetName, msg, true);
+
+  const lower = msg.toLowerCase();
+  const wantsWake = /bangun|bangunin|tidur|kerja|mulai/.test(lower);
+  if (wantsWake && (target === 'allfin' || /semua|tim|semuanya/.test(lower))) {
+    if (typeof off.wakeAll === 'function') off.wakeAll('Bangun & kerja!');
+  }
+
+  $('#chatSend').disabled = 1;
+  off.work(target, 'Membalas chat…');
+  $('#stat').textContent = targetName + ' sedang membalas chat...';
+
+  const sysPrompt = `Kamu adalah ${targetName} di tim "ALLZA STUDIO AI", peranmu: ${ROLES[target] || 'Anggota Tim AI'}. Balas singkat (maksimal 2-3 kalimat), ramah, membantu, dan natural dalam bahasa Indonesia santai. Pesan dari user: "${msg}"`;
+  let reply = await AIPipeline.chat(sysPrompt);
+  if (!reply || !String(reply).trim()) {
+    reply = wantsWake
+      ? `Siap! Tim sudah bangun dan standby untuk bantu tugas di bagian ${ROLES[target] || 'studio'}.`
+      : `Oke, pesanmu sudah diterima bagian ${ROLES[target] || 'studio'}. Ada topik atau revisi tertentu yang mau dikerjakan?`;
+  }
+  reply = String(reply).trim().replace(/^["']+|["']+$/g, '');
+
+  off.say(target, 'Siap!');
+  appendChat(targetName, reply, false);
+  setTimeout(() => off.rest(target), 2200);
+  $('#stat').textContent = targetName + ' membalas chat.';
+  $('#chatSend').disabled = 0;
+};
+
 </script></body></html>

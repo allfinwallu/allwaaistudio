@@ -1,27 +1,45 @@
-/* officeEngine.js v6.0 - ALLZA STUDIO AI Full 3D 2-Lantai + Tangga & Lantai 2 Aktif + Mushola Mimbar/Rak Al-Quran/Ceramah Shubuh + Studio Terang + Kafe & Tempat Tidur Jam 22:00 */
+/* officeEngine.js v6.1 - ALLZA STUDIO AI Full 3D (Rapi, Bersih, Tanpa Tumpang Tindih + Waktu Jakarta WIB + Lantai 2 Siap Pakai)
+   - Tata letak 8 ruangan Lantai 1 rapi & proporsional (Ruang Syuting terang, Ruang Kerja, Ruang Diskusi, Ruang Santai, Ruang Game, Ruang Ngopi, Mushola dengan tembok lengkap + mimbar + rak Al-Quran + ceramah Shubuh gantian, Kolam Renang berpagar privasi dengan karakter berenang & minum)
+   - Lantai 2 & tangga rapi + kasur tidur malam jam 22:00 + kafe luas Lantai 2 + meja naskah/video/dubbing
+   - Jam & jadwal sholat otomatis menggunakan zona waktu Jakarta (Asia/Jakarta, WIB)
+*/
 (() => {
   const GW = 64, GH = 36;
   const WORLD_W = 32, WORLD_D = 18;
   const toX = nx => (nx - 0.5) * WORLD_W;
   const toZ = ny => (ny - 0.5) * WORLD_D;
 
-  // Peta halangan 64x36 [x1, y1, x2, y2]
+  const FLOOR2_Y = 3.85;
+  const STAIR_BOTTOM = { x: 0.285, y: 0.505, floor: 1 };
+  const STAIR_TOP    = { x: 0.285, y: 0.455, floor: 2 };
+
+  // Peta halangan 64x36 [x1, y1, x2, y2] selaras dengan furnitur & tembok Lantai 1
   const BLOCKS = [
     [0.00, 0.00, 1.00, 0.14], [0.00, 0.89, 1.00, 1.00],
     [0.00, 0.00, 0.06, 1.00], [0.96, 0.00, 1.00, 1.00],
-    [0.27, 0.14, 0.30, 0.46], [0.69, 0.14, 0.72, 0.46],
-    [0.06, 0.14, 0.18, 0.37], [0.06, 0.38, 0.21, 0.47], [0.20, 0.28, 0.24, 0.36],
-    [0.35, 0.21, 0.43, 0.27], [0.46, 0.21, 0.54, 0.27], [0.56, 0.21, 0.64, 0.27],
-    [0.34, 0.33, 0.42, 0.39], [0.45, 0.33, 0.53, 0.39], [0.55, 0.33, 0.63, 0.39],
-    [0.76, 0.27, 0.85, 0.35], [0.71, 0.43, 0.86, 0.47],
-    [0.25, 0.54, 0.28, 0.89], [0.45, 0.54, 0.47, 0.89],
-    [0.65, 0.54, 0.67, 0.89], [0.85, 0.54, 0.88, 0.89],
-    [0.07, 0.53, 0.22, 0.67], [0.06, 0.68, 0.12, 0.83],
-    [0.13, 0.72, 0.20, 0.78], [0.10, 0.81, 0.20, 0.89],
-    [0.33, 0.53, 0.45, 0.71], [0.27, 0.67, 0.31, 0.83], [0.33, 0.78, 0.44, 0.86],
-    [0.52, 0.53, 0.65, 0.76], [0.46, 0.82, 0.54, 0.89],
-    [0.71, 0.53, 0.79, 0.67], [0.79, 0.63, 0.84, 0.70], [0.81, 0.81, 0.86, 0.89],
-    [0.90, 0.64, 0.99, 0.89]
+    // Sekat baris atas
+    [0.275, 0.14, 0.298, 0.44], [0.695, 0.14, 0.718, 0.44],
+    // Ruang Syuting
+    [0.065, 0.14, 0.165, 0.35], [0.075, 0.39, 0.205, 0.455], [0.205, 0.29, 0.235, 0.35],
+    // Ruang Kerja (6 meja)
+    [0.355, 0.215, 0.425, 0.265], [0.465, 0.215, 0.535, 0.265], [0.565, 0.215, 0.635, 0.265],
+    [0.345, 0.335, 0.415, 0.385], [0.455, 0.335, 0.525, 0.385], [0.555, 0.335, 0.625, 0.385],
+    // Ruang Diskusi
+    [0.765, 0.275, 0.855, 0.350], [0.715, 0.440, 0.855, 0.462],
+    // Sekat baris bawah (dengan celah koridor y: 0.46..0.54)
+    [0.255, 0.545, 0.278, 0.89], [0.455, 0.545, 0.472, 0.89],
+    [0.655, 0.545, 0.675, 0.89], [0.855, 0.545, 0.875, 0.89],
+    // Ruang Santai
+    [0.072, 0.545, 0.225, 0.645], [0.070, 0.685, 0.118, 0.825],
+    [0.135, 0.730, 0.195, 0.775], [0.105, 0.825, 0.200, 0.885],
+    // Ruang Game
+    [0.335, 0.545, 0.450, 0.685], [0.278, 0.685, 0.308, 0.800], [0.335, 0.790, 0.440, 0.855],
+    // Ruang Ngopi
+    [0.522, 0.545, 0.648, 0.635], [0.528, 0.685, 0.645, 0.745], [0.472, 0.830, 0.535, 0.885],
+    // Mushola (mihrab, mimbar, rak Al-Quran, rak sandal)
+    [0.678, 0.555, 0.848, 0.645], [0.812, 0.810, 0.852, 0.875],
+    // Kolam Renang (air)
+    [0.900, 0.645, 0.985, 0.885]
   ];
 
   const GRID = new Uint8Array(GW * GH);
@@ -90,79 +108,97 @@
     return smooth;
   }
 
+  // Jadwal Sholat Jakarta (WIB, UTC+7)
   const DEFAULT_PRAYERS = [
-    { name: 'Subuh', time: '04:20', dur: 20 },
-    { name: 'Dzuhur', time: '11:55', dur: 25 },
-    { name: 'Ashar', time: '15:18', dur: 20 },
-    { name: 'Maghrib', time: '18:02', dur: 20 },
-    { name: 'Isya', time: '19:16', dur: 20 }
+    { name: 'Subuh',   time: '04:35', dur: 20 },
+    { name: 'Dzuhur',  time: '11:50', dur: 25 },
+    { name: 'Ashar',   time: '15:15', dur: 20 },
+    { name: 'Maghrib', time: '18:05', dur: 20 },
+    { name: 'Isya',    time: '19:20', dur: 20 }
   ];
   const toMinutes = hhmm => { const [h, m] = String(hhmm).split(':').map(Number); return (h || 0) * 60 + (m || 0); };
 
+  // Ambil komponen waktu saat ini dalam zona waktu Jakarta (WIB)
+  function getJakartaNow() {
+    const now = new Date();
+    try {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Jakarta',
+        hour: '2-digit',
+        minute: '2-digit',
+        weekday: 'short',
+        hour12: false
+      }).formatToParts(now);
+      const map = {};
+      parts.forEach(p => { map[p.type] = p.value; });
+      const hh = String(map.hour || '00').padStart(2, '0');
+      const mm = String(map.minute || '00').padStart(2, '0');
+      const hNum = parseInt(hh, 10) || 0;
+      const mNum = parseInt(mm, 10) || 0;
+      const isFriday = map.weekday === 'Fri';
+      return { hh, mm, hNum, mNum, mins: hNum * 60 + mNum, isFriday };
+    } catch (e) {
+      // Fallback WIB (+7) jika browser lama tidak mendukung timeZone
+      const wib = new Date(now.getTime() + (7 * 60 + now.getTimezoneOffset()) * 60000);
+      const hh = String(wib.getHours()).padStart(2, '0');
+      const mm = String(wib.getMinutes()).padStart(2, '0');
+      return { hh, mm, hNum: wib.getHours(), mNum: wib.getMinutes(), mins: wib.getHours() * 60 + wib.getMinutes(), isFriday: wib.getDay() === 5 };
+    }
+  }
+
   const MUSALA_SHAF = [
-    { x: 0.750, y: 0.710 },
-    { x: 0.700, y: 0.755 }, { x: 0.735, y: 0.755 }, { x: 0.770, y: 0.755 }, { x: 0.805, y: 0.755 },
-    { x: 0.700, y: 0.825 }, { x: 0.735, y: 0.825 }, { x: 0.770, y: 0.825 }, { x: 0.805, y: 0.825 }
+    { x: 0.708, y: 0.725 }, { x: 0.755, y: 0.725 }, { x: 0.802, y: 0.725 },
+    { x: 0.708, y: 0.815 }, { x: 0.755, y: 0.815 }, { x: 0.802, y: 0.815 },
+    { x: 0.690, y: 0.770 }, { x: 0.732, y: 0.770 }, { x: 0.778, y: 0.770 }
   ];
 
   const REST_SPOTS = [
-    { x: 0.225, y: 0.720 }, { x: 0.225, y: 0.820 }, { x: 0.145, y: 0.700 },
-    { x: 0.340, y: 0.745 }, { x: 0.415, y: 0.745 }, { x: 0.310, y: 0.620 },
-    { x: 0.560, y: 0.795 }, { x: 0.615, y: 0.795 }, { x: 0.495, y: 0.690 },
-    { x: 0.705, y: 0.755 }, { x: 0.755, y: 0.755 }, { x: 0.795, y: 0.755 },
+    { x: 0.225, y: 0.720 }, { x: 0.225, y: 0.820 }, { x: 0.145, y: 0.675 },
+    { x: 0.340, y: 0.740 }, { x: 0.415, y: 0.740 }, { x: 0.310, y: 0.620 },
+    { x: 0.560, y: 0.790 }, { x: 0.615, y: 0.790 }, { x: 0.495, y: 0.680 },
+    { x: 0.705, y: 0.745 }, { x: 0.755, y: 0.745 }, { x: 0.795, y: 0.745 },
     { x: 0.915, y: 0.585 }, { x: 0.940, y: 0.610 }
   ];
 
-  // Titik berenang di dalam kolam renang (masuk lewat deck x: 0.915, y: 0.61)
   const SWIM_SPOTS = [
-    { x: 0.922, y: 0.695, swim: 1 },
+    { x: 0.922, y: 0.700, swim: 1 },
     { x: 0.955, y: 0.775, swim: 1 },
     { x: 0.925, y: 0.835, swim: 1 }
   ];
   const POOL_ENTRY = { x: 0.915, y: 0.605 };
 
-  // Konstanta Lantai 2 & Tangga
-  const FLOOR2_Y = 3.70;
-  const STAIR_BOTTOM = { x: 0.285, y: 0.510, floor: 1 };
-  const STAIR_TOP    = { x: 0.285, y: 0.455, floor: 2 };
-
-  // Titik kerja & istirahat di Lantai 2 (koordinat normalisasi 0..1, floor: 2)
   const F2_WORK_SPOTS = {
-    ayi:     { x: 0.365, y: 0.240, floor: 2 }, // Menyusun naskah narasi di Lantai 2
-    bima:    { x: 0.465, y: 0.240, floor: 2 }, // Generate video di Lantai 2
-    syifa:   { x: 0.215, y: 0.265, floor: 2 }, // Tempat dubbing suara di Lantai 2
-    sarmain: { x: 0.165, y: 0.265, floor: 2 }  // Dubbing / arah vokal di Lantai 2
+    ayi:     { x: 0.365, y: 0.285, floor: 2 },
+    bima:    { x: 0.465, y: 0.285, floor: 2 },
+    syifa:   { x: 0.215, y: 0.295, floor: 2 },
+    sarmain: { x: 0.165, y: 0.295, floor: 2 }
   };
 
   const F2_CAFE_SPOTS = [
-    { x: 0.630, y: 0.720, floor: 2 },
-    { x: 0.690, y: 0.720, floor: 2 },
-    { x: 0.750, y: 0.720, floor: 2 },
-    { x: 0.650, y: 0.810, floor: 2 },
-    { x: 0.730, y: 0.810, floor: 2 }
+    { x: 0.630, y: 0.755, floor: 2 },
+    { x: 0.710, y: 0.755, floor: 2 },
+    { x: 0.790, y: 0.755, floor: 2 },
+    { x: 0.670, y: 0.840, floor: 2 },
+    { x: 0.770, y: 0.840, floor: 2 }
   ];
 
   const F2_BED_SPOTS = [
-    { x: 0.145, y: 0.715, floor: 2 },
-    { x: 0.235, y: 0.715, floor: 2 },
-    { x: 0.325, y: 0.715, floor: 2 },
-    { x: 0.415, y: 0.715, floor: 2 },
-    { x: 0.145, y: 0.825, floor: 2 },
-    { x: 0.235, y: 0.825, floor: 2 },
-    { x: 0.325, y: 0.825, floor: 2 },
-    { x: 0.415, y: 0.825, floor: 2 }
+    { x: 0.110, y: 0.735, floor: 2 }, { x: 0.200, y: 0.735, floor: 2 },
+    { x: 0.290, y: 0.735, floor: 2 }, { x: 0.380, y: 0.735, floor: 2 },
+    { x: 0.110, y: 0.845, floor: 2 }, { x: 0.200, y: 0.845, floor: 2 },
+    { x: 0.290, y: 0.845, floor: 2 }, { x: 0.380, y: 0.845, floor: 2 }
   ];
 
   const CAST = {
     allfin:  { n: 'Allfin',  col: '#2f6fed', hr: '#1e1e26', acc: 'tie',     dot: '#16a34a', w: [0.740, 0.315] },
     rida:    { n: 'Rida',    col: '#f59e0b', hr: '#4a2c18', acc: 'glasses', dot: '#16a34a', w: [0.875, 0.315] },
-    sarmain: { n: 'Sarmain', col: '#8b5cf6', hr: '#5a3a1a', acc: 'beret',   dot: '#ef4444', w: [0.245, 0.380] },
-    syifa:   { n: 'Syifa',   col: '#ec4899', hr: '#3b2314', acc: 'headset', dot: '#16a34a', hj: 1, w: [0.195, 0.250] },
+    sarmain: { n: 'Sarmain', col: '#8b5cf6', hr: '#5a3a1a', acc: 'beret',   dot: '#ef4444', w: [0.245, 0.375] },
+    syifa:   { n: 'Syifa',   col: '#ec4899', hr: '#3b2314', acc: 'headset', dot: '#16a34a', hj: 1, w: [0.195, 0.245] },
     ayi:     { n: 'Ayi',     col: '#16a34a', hr: '#18181b', acc: 'pen',     dot: '#16a34a', w: [0.390, 0.295] },
-    ikhsan:  { n: 'Ikhsan',  col: '#0ea5e9', hr: '#1e1e26', acc: 'glasses', dot: '#ef4444', w: [0.382, 0.420] },
+    ikhsan:  { n: 'Ikhsan',  col: '#0ea5e9', hr: '#1e1e26', acc: 'glasses', dot: '#ef4444', w: [0.382, 0.415] },
     nurma:   { n: 'Nurma',   col: '#e8559b', hr: '#3b2314', acc: 'bag',     dot: '#ef4444', hj: 1, w: [0.495, 0.295] },
     dewi:    { n: 'Dewi',    col: '#14b8a6', hr: '#2a1a10', acc: 'glasses', dot: '#16a34a', hj: 1, w: [0.595, 0.295] },
-    bima:    { n: 'Bima',    col: '#ef4444', hr: '#1e1e26', acc: 'cap',     dot: '#16a34a', w: [0.590, 0.420] }
+    bima:    { n: 'Bima',    col: '#ef4444', hr: '#1e1e26', acc: 'cap',     dot: '#16a34a', w: [0.590, 0.415] }
   };
 
   function shadeHex(hex, amt) {
@@ -195,7 +231,6 @@
         g.fillStyle = 'rgba(20, 15, 35, 0.26)';
         g.beginPath(); g.ellipse(0, 2, 18, 7.5, 0, 0, Math.PI * 2); g.fill();
       } else {
-        // Riak air di sekitar ban renang
         g.strokeStyle = 'rgba(255, 255, 255, 0.85)'; g.lineWidth = 2.5;
         g.beginPath(); g.ellipse(0, -10, 28, 10, 0, 0, Math.PI * 2); g.stroke();
       }
@@ -288,7 +323,6 @@
       }
 
       if (isSwim) {
-        // Ban renang warna-warni di pinggang
         g.strokeStyle = OUT; g.lineWidth = 2.6;
         g.fillStyle = '#fb7185';
         g.beginPath(); g.ellipse(0, -21, 21, 9, 0, 0, Math.PI * 2); g.fill(); g.stroke();
@@ -298,7 +332,6 @@
         g.fillStyle = '#38bdf8';
         g.beginPath(); g.ellipse(0, -22, 11, 4.2, 0, 0, Math.PI * 2); g.fill(); g.stroke();
 
-        // Gelas minuman segar + sedotan saat frame 5 (minum di kolam)
         if (isDrink) {
           g.fillStyle = '#fb923c'; g.strokeStyle = OUT; g.lineWidth = 2.2;
           g.beginPath(); g.roundRect(14, -44, 11, 14, 3); g.fill(); g.stroke();
@@ -309,7 +342,6 @@
       }
 
       if (isSleep) {
-        // Selimut hangat & tanda "Zzz" saat tidur malam jam 10
         g.fillStyle = '#6366f1'; g.strokeStyle = OUT; g.lineWidth = 2.4;
         g.beginPath(); g.roundRect(-16, -24, 32, 16, 6); g.fill(); g.stroke();
         g.fillStyle = '#fde047'; g.font = 'bold 12px system-ui, sans-serif';
@@ -317,7 +349,6 @@
       }
 
       if (isPreach) {
-        // Mikrofon berdiri / genggam saat ceramah Shubuh
         g.strokeStyle = '#334155'; g.lineWidth = 2.5;
         g.beginPath(); g.moveTo(16, -24); g.lineTo(16, -46); g.stroke();
         g.fillStyle = '#18181b';
@@ -328,7 +359,6 @@
     return cv;
   }
 
-  // ===== TEKSTUR PROSEDURAL HD RINGAN =====
   function makeWoodFloorTex() {
     const c = document.createElement('canvas'); c.width = 256; c.height = 256;
     const g = c.getContext('2d');
@@ -336,12 +366,10 @@
     for (let i = 0; i < 8; i++) {
       g.fillStyle = planks[i % planks.length];
       g.fillRect(0, i * 32, 256, 32);
-      // Serat kayu halus
       g.strokeStyle = 'rgba(180, 130, 75, 0.14)'; g.lineWidth = 1;
       for (let k = 0; k < 3; k++) {
         g.beginPath(); g.moveTo(0, i * 32 + 6 + k * 9); g.lineTo(256, i * 32 + 8 + k * 9); g.stroke();
       }
-      // Garis sambungan papan
       g.strokeStyle = 'rgba(155, 110, 60, 0.35)'; g.lineWidth = 1.5;
       g.beginPath(); g.moveTo(0, i * 32); g.lineTo(256, i * 32); g.stroke();
       const ox = (i % 2) ? 140 : 60;
@@ -371,7 +399,6 @@
     const g = c.getContext('2d');
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 140);
     g.strokeStyle = '#64748b'; g.lineWidth = 8; g.strokeRect(4, 4, 248, 132);
-    // Sticky notes & diagram
     const notes = [[28,28,'#fde047'],[72,32,'#86efac'],[120,25,'#93c5fd'],[180,30,'#fda4af'],[50,76,'#fdba74'],[145,74,'#c4b5fd']];
     notes.forEach(([x,y,col]) => {
       g.fillStyle = col; g.fillRect(x, y, 30, 26);
@@ -403,15 +430,12 @@
     const c = document.createElement('canvas'); c.width = 128; c.height = 192;
     const g = c.getContext('2d');
     g.fillStyle = accent; g.fillRect(0, 0, 128, 192);
-    // Header
     g.fillStyle = '#fef08a'; g.fillRect(10, 10, 108, 26);
     g.fillStyle = '#1e1b4b'; g.font = 'bold 14px sans-serif'; g.fillText('ARCADE', 34, 28);
-    // Layar game menyala
     g.fillStyle = '#0f172a'; g.fillRect(14, 44, 100, 68);
     g.fillStyle = '#4ade80'; g.fillRect(24, 92, 80, 10);
     g.fillStyle = '#facc15'; g.beginPath(); g.arc(64, 72, 12, 0.2, Math.PI * 1.8); g.fill();
     g.fillStyle = '#f43f5e'; g.beginPath(); g.arc(92, 72, 6, 0, Math.PI * 2); g.fill();
-    // Tombol kontrol
     g.fillStyle = '#1e293b'; g.fillRect(14, 120, 100, 24);
     ['#ef4444','#3b82f6','#22c55e','#eab308'].forEach((col, i) => {
       g.fillStyle = col; g.beginPath(); g.arc(34 + i * 20, 132, 6, 0, Math.PI * 2); g.fill();
@@ -478,7 +502,6 @@
     const c = document.createElement('canvas'); c.width = 256; c.height = 256;
     const g = c.getContext('2d');
     g.fillStyle = '#7ec86c'; g.fillRect(0, 0, 256, 256);
-    // Pola rumput kotak-kotak lembut & bintik daun
     for (let y = 0; y < 256; y += 64) {
       for (let x = 0; x < 256; x += 64) {
         if (((x + y) / 64) % 2 === 0) {
@@ -501,16 +524,13 @@
     const c = document.createElement('canvas'); c.width = 256; c.height = 128;
     const g = c.getContext('2d');
     g.fillStyle = '#334155'; g.fillRect(0, 0, 256, 128);
-    // Tekstur aspal halus
     for (let i = 0; i < 220; i++) {
       g.fillStyle = i % 2 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.08)';
       g.fillRect((i * 53) % 256, (i * 29) % 128, 3, 2);
     }
-    // Garis tepi putih solid
     g.fillStyle = '#e2e8f0';
     g.fillRect(0, 8, 256, 4);
     g.fillRect(0, 116, 256, 4);
-    // Garis putus-putus tengah jalan
     g.fillStyle = '#facc15';
     g.fillRect(24, 61, 88, 6);
     g.fillRect(152, 61, 88, 6);
@@ -527,13 +547,10 @@
     g.strokeStyle = '#fb923c'; g.lineWidth = 3; g.strokeRect(14, 14, 740, 100);
     g.font = '900 54px system-ui, sans-serif';
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.lineJoin = 'round';
-    g.lineCap = 'round';
-    g.strokeStyle = '#050408';
-    g.lineWidth = 15;
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    g.strokeStyle = '#050408'; g.lineWidth = 15;
     g.strokeText('ALLZA STUDIO AI', 384, 67);
-    g.fillStyle = '#ffffff';
-    g.fillText('ALLZA STUDIO AI', 384, 67);
+    g.fillStyle = '#ffffff'; g.fillText('ALLZA STUDIO AI', 384, 67);
     const tx = new THREE.CanvasTexture(c);
     tx.anisotropy = 4;
     return tx;
@@ -575,20 +592,20 @@
 
   const TIME_THEMES = {
     morning: {
-      sky: '#d7f0ff', hemiSky: '#fff9ed', hemiGnd: '#bfd5c8', hemiInt: 0.84,
-      sunCol: '#ffe8b6', sunInt: 0.64, sunPos: [22, 20, 14], indoorInt: 0.12, night: 0
+      sky: '#d7f0ff', hemiSky: '#fff9ed', hemiGnd: '#bfd5c8', hemiInt: 0.86,
+      sunCol: '#ffe8b6', sunInt: 0.66, sunPos: [22, 20, 14], indoorInt: 0.12, night: 0
     },
     day: {
-      sky: '#dbeeff', hemiSky: '#fffdf8', hemiGnd: '#c8d4e6', hemiInt: 0.88,
-      sunCol: '#fff6e5', sunInt: 0.68, sunPos: [16, 28, 18], indoorInt: 0.0, night: 0
+      sky: '#dbeeff', hemiSky: '#fffdf8', hemiGnd: '#c8d4e6', hemiInt: 0.90,
+      sunCol: '#fff6e5', sunInt: 0.70, sunPos: [16, 28, 18], indoorInt: 0.0, night: 0
     },
     sunset: {
-      sky: '#f6b88e', hemiSky: '#ffdfba', hemiGnd: '#6b4c5e', hemiInt: 0.68,
+      sky: '#f6b88e', hemiSky: '#ffdfba', hemiGnd: '#6b4c5e', hemiInt: 0.70,
       sunCol: '#ff8c42', sunInt: 0.62, sunPos: [-22, 13, 18], indoorInt: 0.55, night: 0.45
     },
     night: {
-      sky: '#0f172a', hemiSky: '#3b5284', hemiGnd: '#111827', hemiInt: 0.42,
-      sunCol: '#93c5fd', sunInt: 0.24, sunPos: [-14, 24, -14], indoorInt: 1.15, night: 1.0
+      sky: '#0f172a', hemiSky: '#3b5284', hemiGnd: '#111827', hemiInt: 0.44,
+      sunCol: '#93c5fd', sunInt: 0.25, sunPos: [-14, 24, -14], indoorInt: 1.15, night: 1.0
     }
   };
 
@@ -599,7 +616,7 @@
     { t: 'Ruang Santai',  x: 0.15, y: 0.92, floor: 1 },
     { t: 'Ruang Game',    x: 0.36, y: 0.92, floor: 1 },
     { t: 'Ruang Ngopi',   x: 0.56, y: 0.92, floor: 1 },
-    { t: 'Musala',        x: 0.76, y: 0.92, floor: 1 },
+    { t: 'Mushola',       x: 0.76, y: 0.92, floor: 1 },
     { t: 'Kolam Renang',  x: 0.93, y: 0.92, floor: 1 },
     // Label Lantai 2
     { t: 'Dubbing & Rekaman', x: 0.19, y: 0.48, floor: 2 },
@@ -619,15 +636,15 @@
       this._forcedPrayer = null;
       this._lastPrayerCheck = 0;
       this._clockLabel = '';
-      this._fetchPrayerTimes(opt.city || 'Serang', opt.country || 'Indonesia');
+      this._fetchPrayerTimes(opt.city || 'Jakarta', opt.country || 'Indonesia');
 
-      this.timeMode = opt.timeMode || 'auto'; // 'auto' | 'day' | 'sunset' | 'night'
+      this.timeMode = opt.timeMode || 'auto';
       this._curPhase = 'day';
       this._lampBulbs = [];
       this._cars = [];
       this._extAlpha = 0;
       this._signMesh = null;
-      this._viewFloor = 1; // 1 = Lantai 1, 2 = Lantai 2
+      this._viewFloor = 1;
       this._isSleepingNight = false;
       this._shubuhPreacher = null;
       this._shubuhTopic = '';
@@ -646,29 +663,6 @@
       if (parent) parent.appendChild(this.ov);
       this.og = this.ov.getContext('2d');
 
-      // Tombol kecil pojok kanan atas untuk ganti mode Siang/Sore/Malam/Auto langsung di kanvas
-      if (parent) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.style.cssText = 'position:absolute;top:10px;right:10px;z-index:5;margin:0;padding:5px 11px;font-size:11.5px;font-weight:700;border:0;border-radius:12px;background:rgba(30,27,46,0.82);color:#fff;cursor:pointer;backdrop-filter:blur(4px)';
-        const modes = ['auto', 'day', 'sunset', 'night'];
-        const labels = { auto: '\u{1F552} Auto', day: '\u2600\uFE0F Siang', sunset: '\u{1F305} Sore', night: '\u{1F319} Malam' };
-        const syncBtn = () => { btn.textContent = labels[this.timeMode] || labels.auto; };
-        btn.onclick = () => {
-          const idx = (modes.indexOf(this.timeMode) + 1) % modes.length;
-          this.setTimeMode(modes[idx]);
-          syncBtn();
-        };
-        syncBtn();
-        parent.appendChild(btn);
-        this._timeBtn = btn;
-      }
-
-      this._trafficEnabled = opt.trafficSound !== false;
-      this._trafficStarted = false;
-      this._trafficGain = null;
-      this._trafficMaster = null;
-
       if (parent) {
         const fbtn = document.createElement('button');
         fbtn.type = 'button';
@@ -683,6 +677,10 @@
         syncFloorBtn();
         parent.appendChild(fbtn);
         this._floorBtn = fbtn;
+
+        this._trafficEnabled = opt.trafficSound !== false;
+        this._trafficStarted = false;
+        this._trafficMaster = null;
 
         const abtn = document.createElement('button');
         abtn.type = 'button';
@@ -701,6 +699,21 @@
         syncAudioBtn();
         parent.appendChild(abtn);
         this._audioBtn = abtn;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.style.cssText = 'position:absolute;top:10px;right:10px;z-index:5;margin:0;padding:5px 11px;font-size:11.5px;font-weight:700;border:0;border-radius:12px;background:rgba(30,27,46,0.82);color:#fff;cursor:pointer;backdrop-filter:blur(4px)';
+        const modes = ['auto', 'day', 'sunset', 'night'];
+        const labels = { auto: '\u{1F552} Auto', day: '\u2600\uFE0F Siang', sunset: '\u{1F305} Sore', night: '\u{1F319} Malam' };
+        const syncBtn = () => { btn.textContent = labels[this.timeMode] || labels.auto; };
+        btn.onclick = () => {
+          const idx = (modes.indexOf(this.timeMode) + 1) % modes.length;
+          this.setTimeMode(modes[idx]);
+          syncBtn();
+        };
+        syncBtn();
+        parent.appendChild(btn);
+        this._timeBtn = btn;
       }
 
       this._initThree();
@@ -726,7 +739,6 @@
 
         if (!this._trafficStarted) {
           this._trafficStarted = true;
-          // Buat noise buffer 3 detik (pink-ish road noise tanpa nada musik)
           const len = ctx.sampleRate * 3;
           const buf = ctx.createBuffer(1, len, ctx.sampleRate);
           const data = buf.getChannelData(0);
@@ -743,7 +755,6 @@
           src.buffer = buf;
           src.loop = true;
 
-          // Filter aspal rendah-menengah (bukan musik, murni derau jalan & mesin kendaraan)
           const lp = ctx.createBiquadFilter();
           lp.type = 'lowpass';
           lp.frequency.value = 420;
@@ -758,11 +769,7 @@
           const master = ctx.createGain();
           master.gain.value = this._trafficEnabled ? 0.24 : 0.0;
 
-          src.connect(hp);
-          hp.connect(lp);
-          lp.connect(passGain);
-          passGain.connect(master);
-          master.connect(ctx.destination);
+          src.connect(hp); hp.connect(lp); lp.connect(passGain); passGain.connect(master); master.connect(ctx.destination);
           src.start();
 
           this._trafficLp = lp;
@@ -774,27 +781,17 @@
 
     _updateTrafficAudio(t) {
       if (!this._trafficStarted || !this._trafficCtx || !this._trafficMaster || !this._trafficEnabled) return;
-      if (this._trafficCtx.state === 'suspended') {
-        this._trafficCtx.resume().catch(() => {});
-      }
-      // Hitung kedekatan mobil di jalan raya (z ~ 16.2 & 19.0) terhadap posisi kamera
-      let peakProx = 0;
-      let peakSpeed = 0.08;
+      if (this._trafficCtx.state === 'suspended') this._trafficCtx.resume().catch(() => {});
+      let peakProx = 0, peakSpeed = 0.08;
       if (this._cars && this._cars.length) {
         const camX = this.camera ? this.camera.position.x : 0;
         const camZ = this.camera ? this.camera.position.z : 22;
         for (const c of this._cars) {
-          const dx = c.g.position.x - camX;
-          const dz = c.g.position.z - camZ;
-          const dist = Math.hypot(dx, dz);
+          const dist = Math.hypot(c.g.position.x - camX, c.g.position.z - camZ);
           const prox = Math.max(0, Math.min(1, 1 - (dist - 6) / 34));
-          if (prox > peakProx) {
-            peakProx = prox;
-            peakSpeed = Math.abs(c.speed);
-          }
+          if (prox > peakProx) { peakProx = prox; peakSpeed = Math.abs(c.speed); }
         }
       }
-      // Variasi halus derau lalu lintas (kendaraan lewat, bukan melodi)
       const swell = 0.65 + 0.35 * Math.sin(t * 0.0014) * Math.cos(t * 0.00063);
       const targetVol = (0.14 + peakProx * 0.52) * swell;
       const targetFreq = 240 + peakProx * 340 + peakSpeed * 900 + Math.sin(t * 0.0021) * 45;
@@ -832,25 +829,19 @@
         this.controls.maxDistance = 68;
         this.controls.target.set(0.4, 0.5, 0.3);
         if (T.MOUSE) {
-          this.controls.mouseButtons = {
-            LEFT: T.MOUSE.ROTATE,
-            MIDDLE: T.MOUSE.DOLLY,
-            RIGHT: T.MOUSE.PAN
-          };
+          this.controls.mouseButtons = { LEFT: T.MOUSE.ROTATE, MIDDLE: T.MOUSE.DOLLY, RIGHT: T.MOUSE.PAN };
         }
         this.controls.update();
       }
 
-      // Jaga kursor mouse jelas saat memutar (rotate) dengan klik-tahan kiri
       this.cv.style.cursor = 'grab';
       this.cv.addEventListener('pointerdown', () => { this.cv.style.cursor = 'grabbing'; });
       window.addEventListener('pointerup', () => { this.cv.style.cursor = 'grab'; });
       this.cv.addEventListener('contextmenu', e => e.preventDefault());
 
-      // Pencahayaan dinamis Siang / Sore / Malam
-      this._hemiLight = new T.HemisphereLight('#fffdf8', '#c8d4e6', 0.88);
+      this._hemiLight = new T.HemisphereLight('#fffdf8', '#c8d4e6', 0.90);
       this.scene.add(this._hemiLight);
-      const sun = new T.DirectionalLight('#fff6e5', 0.68);
+      const sun = new T.DirectionalLight('#fff6e5', 0.70);
       sun.position.set(16, 28, 18);
       sun.castShadow = true;
       sun.shadow.mapSize.width = 1024;
@@ -861,7 +852,6 @@
       this.scene.add(sun);
       this._sunLight = sun;
 
-      // 3 Lampu hangat (2 dalam kantor + 1 teras depan) tanpa shadowMap agar tetap enteng di HP
       this._indoorLights = [
         new T.PointLight('#ffd89b', 0, 26, 1.5),
         new T.PointLight('#ffe0a8', 0, 26, 1.5),
@@ -872,7 +862,6 @@
       this._indoorLights[2].position.set(0.0, 2.8, 9.2);
       this._indoorLights.forEach(l => this.scene.add(l));
 
-      // Bintang-bintang kecil di langit malam (sangat ringan: 90 titik)
       const starPos = new Float32Array(90 * 3);
       for (let i = 0; i < 90; i++) {
         const ang = (i * 2.39996) % (Math.PI * 2);
@@ -890,6 +879,9 @@
     }
 
     resetCamera() {
+      this._viewFloor = 1;
+      if (this._f2Group) this._f2Group.visible = false;
+      if (this._floorBtn) this._floorBtn.textContent = '\u{1F3E2} Lt. 1';
       this.camera.position.set(0.5, 22, 23.5);
       if (this.controls) { this.controls.target.set(0.4, 0.5, 0.3); this.controls.update(); }
     }
@@ -907,8 +899,7 @@
       this._vw = w; this._vh = h;
     }
 
-    // Helper kotak 3D dengan outline kartun + bayangan lembut
-    _box(x1, y1, x2, y2, h, color, yBase = 0, opt = {}) {
+    _addBoxTo(group, x1, y1, x2, y2, h, color, yBase = 0, opt = {}) {
       const T = window.THREE;
       const w = Math.max(0.06, (x2 - x1) * WORLD_W);
       const d = Math.max(0.06, (y2 - y1) * WORLD_D);
@@ -918,14 +909,16 @@
       m.position.set(toX((x1 + x2) / 2), yBase + h / 2, toZ((y1 + y2) / 2));
       if (opt.cast !== false) m.castShadow = true;
       if (opt.recv !== false) m.receiveShadow = true;
-      if (opt.outline !== false) {
-        m.add(new T.LineSegments(new T.EdgesGeometry(geo), this._outlineMat));
-      }
-      this.scene.add(m);
+      if (opt.outline !== false) m.add(new T.LineSegments(new T.EdgesGeometry(geo), this._outlineMat));
+      group.add(m);
       return m;
     }
 
-    _glassWall(x1, y1, x2, y2, h = 2.15) {
+    _box(x1, y1, x2, y2, h, color, yBase = 0, opt = {}) {
+      return this._addBoxTo(this.scene, x1, y1, x2, y2, h, color, yBase, opt);
+    }
+
+    _glassWall(x1, y1, x2, y2, h = 2.6) {
       this._box(x1, y1, x2, y2, h, '#cceeff', 0, {
         mat: { transparent: true, opacity: 0.24 }, cast: false, outline: false
       });
@@ -951,19 +944,14 @@
     }
 
     _desk(cx, cy) {
-      // Daun meja kayu hangat
       this._box(cx - 0.038, cy - 0.025, cx + 0.038, cy + 0.025, 0.10, '#e3be8e', 0.76);
-      // 4 kaki meja
       [[-0.033, -0.020], [0.033, -0.020], [-0.033, 0.020], [0.033, 0.020]].forEach(([dx, dy]) => {
         this._box(cx + dx - 0.003, cy + dy - 0.003, cx + dx + 0.003, cy + dy + 0.003, 0.76, '#b88c5a', 0, { outline: false });
       });
-      // Laptop + layar biru lembut
       this._box(cx - 0.015, cy - 0.007, cx + 0.015, cy + 0.012, 0.04, '#334155', 0.86, { outline: false });
       this._box(cx - 0.015, cy - 0.009, cx + 0.015, cy - 0.004, 0.36, '#1e293b', 0.88);
       this._box(cx - 0.012, cy - 0.0035, cx + 0.012, cy - 0.003, 0.28, '#7dd3fc', 0.92, { cast: false, outline: false });
-      // Buku catatan putih kecil di meja
       this._box(cx + 0.020, cy - 0.010, cx + 0.031, cy + 0.010, 0.03, '#ffffff', 0.86, { outline: false });
-      // Kursi kantor
       this._box(cx - 0.016, cy + 0.028, cx + 0.016, cy + 0.052, 0.09, '#27272a', 0.45);
       this._box(cx - 0.015, cy + 0.047, cx + 0.015, cy + 0.054, 0.52, '#18181b', 0.50);
       this._box(cx - 0.004, cy + 0.036, cx + 0.004, cy + 0.044, 0.45, '#52525b', 0, { outline: false });
@@ -1011,7 +999,6 @@
 
     _buildYard() {
       const T = window.THREE;
-      // Hamparan halaman rumput luas di luar kantor
       const grass = new T.Mesh(
         new T.PlaneGeometry(140, 140),
         new T.MeshLambertMaterial({ map: makeGrassTex() })
@@ -1021,7 +1008,6 @@
       grass.receiveShadow = true;
       this.scene.add(grass);
 
-      // Pelataran batu / teras tipis mengelilingi bangunan kantor
       const patio = new T.Mesh(
         new T.BoxGeometry(WORLD_W * 1.04, 0.08, WORLD_D * 0.90),
         new T.MeshLambertMaterial({ color: '#e5ddd0' })
@@ -1030,7 +1016,6 @@
       patio.receiveShadow = true;
       this.scene.add(patio);
 
-      // Jalan setapak batu di depan kantor
       for (let i = 0; i < 4; i++) {
         const st = new T.Mesh(
           new T.BoxGeometry(2.2, 0.06, 0.95),
@@ -1041,7 +1026,6 @@
         this.scene.add(st);
       }
 
-      // Pohon & semak kartun di sekeliling halaman
       [
         [-19.5, -9.5, 1.15], [-21.0, 2.5, 0.95], [-18.5, 10.5, 1.1],
         [20.0, -9.0, 1.2],   [21.5, 3.0, 1.0],   [19.0, 10.5, 1.05],
@@ -1054,10 +1038,8 @@
         [-4.5, -9.5, 0.85], [8.0, -9.5, 0.9],  [-6.0, 9.5, 0.9], [6.0, 9.5, 0.85]
       ].forEach(([x, z, s]) => this._bush(x, z, s));
 
-      // 4 Lampu taman yang otomatis menyala hangat saat sore & malam
       [[-3.2, 9.2], [3.2, 9.2], [-16.6, 8.2], [17.4, 8.2]].forEach(([x, z]) => this._lampPost(x, z));
 
-      // Jalan Raya beraspal di depan kantor + trotoar + mobil kecil
       const road = new T.Mesh(
         new T.PlaneGeometry(140, 6.2),
         new T.MeshLambertMaterial({ map: makeRoadTex() })
@@ -1067,7 +1049,6 @@
       road.receiveShadow = true;
       this.scene.add(road);
 
-      // Trotoar kiri & kanan jalan raya
       [14.25, 20.95].forEach(cz => {
         const curb = new T.Mesh(
           new T.BoxGeometry(140, 0.14, 0.65),
@@ -1078,10 +1059,7 @@
         this.scene.add(curb);
       });
 
-      // Lampu penerangan jalan raya
       [-18, -6, 6, 18].forEach(lx => this._lampPost(lx, 14.1));
-
-      // 2 Mobil kartun ringan melintas di jalan raya
       this._spawnCar('#ef4444', 16.2, 0.085, -24);
       this._spawnCar('#3b82f6', 19.0, -0.072, 22);
     }
@@ -1098,7 +1076,6 @@
         const w = new T.Mesh(new T.CylinderGeometry(0.24, 0.24, 0.18, 8), wMat);
         w.rotation.x = Math.PI / 2; w.position.set(wx, 0.24, wz); g.add(w);
       });
-      // Lampu depan mobil
       const hlMat = new T.MeshBasicMaterial({ color: '#fef08a' });
       const dir = speed > 0 ? 1 : -1;
       [-0.42, 0.42].forEach(hz => {
@@ -1110,7 +1087,7 @@
       this._cars.push({ g, speed });
     }
 
-    _wallLamp(nx, ny, yHeight = 1.65) {
+    _wallLamp(nx, ny, yHeight = 2.05) {
       const T = window.THREE;
       const g = new T.Group();
       const mount = new T.Mesh(new T.BoxGeometry(0.24, 0.36, 0.16), new T.MeshLambertMaterial({ color: '#1e293b' }));
@@ -1142,7 +1119,8 @@
     _buildOffice() {
       const T = window.THREE;
       this._buildYard();
-      // Alas dasar putih-krem elegan + lantai papan kayu
+
+      // Alas dasar + lantai papan kayu Lantai 1
       this._box(0.04, 0.11, 0.985, 0.905, 0.45, '#e8dcc8', -0.45, { cast: false });
       const floor = new T.Mesh(
         new T.PlaneGeometry(WORLD_W * 0.92, WORLD_D * 0.77),
@@ -1153,7 +1131,7 @@
       floor.receiveShadow = true;
       this.scene.add(floor);
 
-      // Dinding luar bertekstur kayu hangat + krem
+      // Dinding luar Lantai 1
       const woodWall = makeWoodWallTex();
       this._box(0.05, 0.12, 0.28, 0.145, 3.6, '#ffffff', 0, { mat: { map: woodWall } });
       this._box(0.28, 0.12, 0.70, 0.145, 3.6, '#f5ebe0', 0);
@@ -1161,20 +1139,19 @@
       this._box(0.05, 0.12, 0.068, 0.90, 3.4, '#ede0d4', 0);
       this._box(0.955, 0.12, 0.97, 0.56, 3.4, '#ede0d4', 0);
 
-      // Sekat kaca berbingkai hitam
-      this._glassWall(0.28, 0.14, 0.292, 0.46, 2.8);
-      this._glassWall(0.70, 0.14, 0.712, 0.46, 2.8);
+      // Sekat kaca antar ruangan
+      this._glassWall(0.28, 0.14, 0.292, 0.44, 2.8);
+      this._glassWall(0.70, 0.14, 0.712, 0.44, 2.8);
       this._glassWall(0.71, 0.445, 0.86, 0.458, 2.6);
-      this._glassWall(0.26, 0.54, 0.272, 0.89, 2.6);
-      this._glassWall(0.455, 0.54, 0.467, 0.89, 2.6);
-      this._glassWall(0.655, 0.54, 0.667, 0.89, 2.6);
-      this._glassWall(0.855, 0.54, 0.867, 0.89, 2.6);
+      this._glassWall(0.26, 0.545, 0.272, 0.89, 2.6);
+      this._glassWall(0.455, 0.545, 0.467, 0.89, 2.6);
+      this._glassWall(0.655, 0.545, 0.667, 0.89, 2.6);
+      this._glassWall(0.855, 0.545, 0.867, 0.89, 2.6);
 
-      // 1. RUANG SYUTING / STUDIO REKAMAN (Pencahayaan Terang Studio + Softbox + Kamera)
+      // 1. RUANG SYUTING / STUDIO REKAMAN (Terang merata + Softbox + Kamera)
       this._box(0.072, 0.16, 0.088, 0.36, 2.25, '#22c55e', 0);
       this._box(0.072, 0.16, 0.17, 0.36, 0.04, '#22c55e', 0.01, { cast: false, outline: false });
       this._box(0.075, 0.39, 0.205, 0.455, 0.85, '#7c9a67', 0);
-      // Lampu studio terang merata (2 softbox + lampu atas terang putih)
       [[0.145, 0.19], [0.245, 0.19]].forEach(([x, y]) => {
         this._box(x - 0.004, y - 0.004, x + 0.004, y + 0.004, 1.65, '#27272a', 0, { outline: false });
         this._box(x - 0.014, y - 0.014, x + 0.014, y + 0.014, 0.48, '#fef08a', 1.55, { mat: { emissive: new T.Color('#fef08a'), emissiveIntensity: 0.45 } });
@@ -1183,23 +1160,22 @@
       const studioLight = new T.PointLight('#fffbeb', 1.55, 13, 1.2);
       studioLight.position.set(toX(0.175), 2.55, toZ(0.28));
       this.scene.add(studioLight);
-      // Kamera di atas tripod
       this._box(0.215, 0.315, 0.223, 0.325, 1.05, '#27272a', 0, { outline: false });
       this._box(0.205, 0.30, 0.232, 0.34, 0.34, '#18181b', 1.02);
 
       // 2. RUANG KERJA: 6 meja kayu + laptop + kursi
       [[0.39, 0.24], [0.50, 0.24], [0.60, 0.24], [0.38, 0.36], [0.49, 0.36], [0.59, 0.36]].forEach(([x, y]) => this._desk(x, y));
 
-      // 3. RUANG DISKUSI: Meja rapat kayu + laptop + whiteboard bergambar
+      // 3. RUANG DISKUSI: Meja rapat + laptop + whiteboard
       this._box(0.765, 0.275, 0.855, 0.35, 0.10, '#deb887', 0.74);
       this._box(0.775, 0.285, 0.845, 0.34, 0.74, '#b88c5a', 0, { outline: false });
       this._box(0.78, 0.295, 0.805, 0.325, 0.04, '#334155', 0.84, { outline: false });
       this._box(0.82, 0.295, 0.845, 0.325, 0.04, '#334155', 0.84, { outline: false });
       this._box(0.755, 0.146, 0.875, 0.162, 1.25, '#ffffff', 1.05, { mat: { map: makeWhiteboardTex() } });
 
-      // 4. RUANG SANTAI: Sekat kayu TV, TV, 2 sofa merah bata, meja kopi + tanaman mini
-      this._box(0.072, 0.535, 0.225, 0.555, 2.05, '#ffffff', 0, { mat: { map: woodWall } });
-      this._box(0.12, 0.565, 0.198, 0.64, 0.52, '#c69362', 0);
+      // 4. RUANG SANTAI
+      this._box(0.072, 0.545, 0.225, 0.565, 2.05, '#ffffff', 0, { mat: { map: woodWall } });
+      this._box(0.12, 0.570, 0.198, 0.640, 0.52, '#c69362', 0);
       this._box(0.128, 0.585, 0.19, 0.60, 0.85, '#18181b', 0.54);
       this._box(0.132, 0.601, 0.186, 0.604, 0.74, '#334155', 0.59, { cast: false, outline: false });
       this._sofa(0.070, 0.685, 0.118, 0.825, 'v');
@@ -1207,142 +1183,110 @@
       this._box(0.135, 0.73, 0.195, 0.775, 0.40, '#e3be8e', 0);
       this._plant(0.165, 0.752, 0.42);
 
-      // 5. RUANG GAME: Dinding neon, 3 mesin arcade bertekstur layar game, 2 beanbag, meja kecil
-      this._box(0.33, 0.535, 0.452, 0.555, 2.15, '#ffffff', 0, { mat: { map: makeNeonWallTex() } });
+      // 5. RUANG GAME
+      this._box(0.33, 0.545, 0.452, 0.565, 2.15, '#ffffff', 0, { mat: { map: makeNeonWallTex() } });
       const arc1 = makeArcadeTex('#0ea5e9'), arc2 = makeArcadeTex('#ec4899'), arc3 = makeArcadeTex('#8b5cf6');
-      this._box(0.345, 0.575, 0.388, 0.68, 1.72, '#ffffff', 0, { mat: { map: arc1 } });
-      this._box(0.398, 0.575, 0.441, 0.68, 1.72, '#ffffff', 0, { mat: { map: arc2 } });
-      this._box(0.275, 0.685, 0.308, 0.80, 1.62, '#ffffff', 0, { mat: { map: arc3 } });
+      this._box(0.345, 0.580, 0.388, 0.680, 1.72, '#ffffff', 0, { mat: { map: arc1 } });
+      this._box(0.398, 0.580, 0.441, 0.680, 1.72, '#ffffff', 0, { mat: { map: arc2 } });
+      this._box(0.278, 0.685, 0.308, 0.800, 1.62, '#ffffff', 0, { mat: { map: arc3 } });
       [[0.345, 0.82, '#e17076'], [0.425, 0.82, '#3b8ea5']].forEach(([x, y, col]) => {
         const bb = new T.Mesh(new T.SphereGeometry(0.56, 12, 10), new T.MeshLambertMaterial({ color: col }));
         bb.scale.set(1, 0.64, 1); bb.position.set(toX(x), 0.34, toZ(y)); bb.castShadow = true; this.scene.add(bb);
       });
       this._box(0.372, 0.79, 0.398, 0.835, 0.40, '#e3be8e', 0);
 
-      // 6. RUANG NGOPI: Dinding kopi + papan menu + mesin espresso + bar kayu + 3 kursi bar
-      this._box(0.52, 0.535, 0.65, 0.555, 2.1, '#ffffff', 0, { mat: { map: makeWoodWallTex('#8c5e3c', '#754c2e') } });
-      this._box(0.605, 0.556, 0.642, 0.564, 0.78, '#ffffff', 1.15, { mat: { map: makeMenuTex() }, outline: false });
-      this._box(0.525, 0.57, 0.645, 0.63, 0.82, '#b07d4f', 0);
-      this._box(0.535, 0.575, 0.575, 0.62, 0.52, '#475569', 0.82); // Mesin espresso
-      this._box(0.528, 0.685, 0.645, 0.745, 0.96, '#d4a373', 0); // Meja bar depan
-      // 3 Kursi bar bundar
+      // 6. RUANG NGOPI
+      this._box(0.52, 0.545, 0.65, 0.565, 2.1, '#ffffff', 0, { mat: { map: makeWoodWallTex('#8c5e3c', '#754c2e') } });
+      this._box(0.605, 0.566, 0.642, 0.574, 0.78, '#ffffff', 1.15, { mat: { map: makeMenuTex() }, outline: false });
+      this._box(0.525, 0.575, 0.645, 0.630, 0.82, '#b07d4f', 0);
+      this._box(0.535, 0.580, 0.575, 0.620, 0.52, '#475569', 0.82);
+      this._box(0.528, 0.685, 0.645, 0.745, 0.96, '#d4a373', 0);
       [0.548, 0.585, 0.622].forEach(bx => {
         const st = new T.Mesh(new T.CylinderGeometry(0.26, 0.22, 0.58, 10), new T.MeshLambertMaterial({ color: '#b5835a' }));
         st.position.set(toX(bx), 0.29, toZ(0.768)); st.castShadow = true; this.scene.add(st);
       });
-      this._box(0.47, 0.83, 0.535, 0.88, 0.68, '#a47148', 0);
+      this._box(0.472, 0.83, 0.535, 0.88, 0.68, '#a47148', 0);
 
-      // 7. MUSHOLA (Tembok lengkap anti bolong + Mimbar + Rak Al-Quran + Suasana Syahdu):
-      // Tembok pembatas penuh di sisi atas & bawah Mushola agar tidak ada tembok yang hilang
-      this._box(0.665, 0.540, 0.858, 0.558, 2.75, '#e8f5e9', 0);
+      // 7. MUSHOLA (Tembok lengkap + Mimbar + Rak Al-Quran + Sajadah + Cahaya Syahdu)
+      this._box(0.665, 0.545, 0.858, 0.562, 2.75, '#e8f5e9', 0);
       this._box(0.665, 0.878, 0.858, 0.896, 2.65, '#e8f5e9', 0);
-      // Karpet hijau syahdu
-      this._box(0.672, 0.562, 0.850, 0.876, 0.04, '#3d7a49', 0.01, { cast: false });
-      // Mihrab krem-emas bertekstur
+      this._box(0.675, 0.565, 0.850, 0.875, 0.04, '#3d7a49', 0.01, { cast: false });
       const mihrab = new T.Mesh(new T.BoxGeometry(2.35, 2.35, 0.45), new T.MeshLambertMaterial({ map: makeMihrabTex() }));
-      mihrab.position.set(toX(0.75), 1.18, toZ(0.575)); mihrab.castShadow = true;
+      mihrab.position.set(toX(0.75), 1.18, toZ(0.578)); mihrab.castShadow = true;
       mihrab.add(new T.LineSegments(new T.EdgesGeometry(mihrab.geometry), this._outlineMat));
       this.scene.add(mihrab);
-      // Mimbar ceramah di sisi kiri mihrab (lengkap dengan podium & tangga kecil)
-      this._box(0.682, 0.585, 0.715, 0.635, 0.88, '#8b5a2b', 0.04);
-      this._box(0.678, 0.580, 0.719, 0.640, 0.08, '#eab308', 0.92);
-      this._box(0.715, 0.610, 0.735, 0.645, 0.36, '#a87b4f', 0.04);
-      // Rak Al-Quran bertekstur kitab di sisi kanan mihrab
-      this._box(0.795, 0.568, 0.846, 0.605, 1.35, '#ffffff', 0.04, { mat: { map: makeQuranShelfTex() } });
-      // 6 Sajadah bermotif rapi
+      this._box(0.682, 0.588, 0.715, 0.638, 0.88, '#8b5a2b', 0.04);
+      this._box(0.678, 0.582, 0.719, 0.642, 0.08, '#eab308', 0.92);
+      this._box(0.715, 0.612, 0.735, 0.646, 0.36, '#a87b4f', 0.04);
+      this._box(0.795, 0.570, 0.846, 0.606, 1.35, '#ffffff', 0.04, { mat: { map: makeQuranShelfTex() } });
       const sajTex = makeSajadahTex();
-      [[0.708, 0.73], [0.755, 0.73], [0.802, 0.73], [0.708, 0.818], [0.755, 0.818], [0.802, 0.818]].forEach(([x, y]) => {
+      [[0.708, 0.725], [0.755, 0.725], [0.802, 0.725], [0.708, 0.815], [0.755, 0.815], [0.802, 0.815]].forEach(([x, y]) => {
         this._box(x - 0.017, y - 0.030, x + 0.017, y + 0.030, 0.02, '#ffffff', 0.05, { mat: { map: sajTex }, cast: false, outline: false });
       });
       this._box(0.812, 0.81, 0.852, 0.87, 0.66, '#c69362', 0);
-      // Cahaya syahdu hangat khusus Mushola
       this._musalaLight = new T.PointLight('#ffcf87', 0.75, 11, 1.5);
       this._musalaLight.position.set(toX(0.755), 2.35, toZ(0.71));
       this.scene.add(this._musalaLight);
 
-      // 8. KOLAM RENANG: Pinggiran keramik, air animasi, pelampung merah-putih, kursi jemur
+      // 8. KOLAM RENANG
       this._box(0.885, 0.625, 0.99, 0.895, 0.08, '#e2e8f0', 0.01, { cast: false });
       this._waterTex = makeWaterTex();
       const pool = new T.Mesh(new T.PlaneGeometry(WORLD_W * 0.088, WORLD_D * 0.235), new T.MeshLambertMaterial({ map: this._waterTex }));
       pool.rotation.x = -Math.PI / 2; pool.position.set(toX(0.942), 0.095, toZ(0.765)); this.scene.add(pool);
       this._buoy = new T.Mesh(new T.TorusGeometry(0.45, 0.16, 10, 20), new T.MeshLambertMaterial({ color: '#ef4444' }));
       this._buoy.rotation.x = Math.PI / 2; this._buoy.position.set(toX(0.942), 0.18, toZ(0.72)); this._buoy.castShadow = true; this.scene.add(this._buoy);
-      // Kursi jemur kayu di atas kolam
       this._box(0.942, 0.45, 0.978, 0.56, 0.28, '#deb887', 0);
 
-      // Tanaman hias indoor di sudut ruangan
+      // Tanaman hias
       [[0.31, 0.43], [0.68, 0.43], [0.09, 0.59], [0.64, 0.85], [0.90, 0.46], [0.31, 0.18], [0.67, 0.18]].forEach(([x, y]) => this._plant(x, y));
 
-      // ===== 9. PAGAR PRIVASI KOLAM RENANG =====
+      // 9. PAGAR PRIVASI KOLAM RENANG
       const fenceWood = makeWoodWallTex('#b07d4f', '#9a683e');
-      // Pagar kanan, depan, dan sebagian atas kolam (tetap ada celah pintu masuk di x: 0.87..0.91 untuk karyawan berenang)
       this._box(0.980, 0.555, 0.992, 0.895, 1.75, '#ffffff', 0, { mat: { map: fenceWood } });
       this._box(0.862, 0.888, 0.992, 0.900, 1.75, '#ffffff', 0, { mat: { map: fenceWood } });
       this._box(0.928, 0.555, 0.992, 0.568, 1.75, '#ffffff', 0, { mat: { map: fenceWood } });
-      // Tiang pagar gelap
       [[0.986, 0.56], [0.986, 0.72], [0.986, 0.894], [0.868, 0.894], [0.930, 0.56]].forEach(([px, py]) => {
         this._box(px - 0.005, py - 0.005, px + 0.005, py + 0.005, 1.85, '#1f1a2e', 0, { outline: false });
       });
 
-      // ===== 10. AREA DEPAN KANTOR: PILAR + PINTU DEPAN + LAMPU TEMBOK =====
-      // Pintu kaca ganda depan kantor (sejajar jalan setapak tengah x: 0.47..0.53)
+      // 10. AREA DEPAN KANTOR: PILAR + PINTU DEPAN + LAMPU TEMBOK
       this._box(0.468, 0.890, 0.475, 0.902, 2.65, '#1e293b', 0);
       this._box(0.525, 0.890, 0.532, 0.902, 2.65, '#1e293b', 0);
       this._box(0.468, 0.890, 0.532, 0.904, 0.14, '#1e293b', 2.65);
-      // Daun pintu kaca kiri & kanan + gagang pintu emas
       this._box(0.476, 0.894, 0.499, 0.899, 2.60, '#bae6fd', 0.02, { mat: { transparent: true, opacity: 0.38 }, cast: false, outline: false });
       this._box(0.501, 0.894, 0.524, 0.899, 2.60, '#bae6fd', 0.02, { mat: { transparent: true, opacity: 0.38 }, cast: false, outline: false });
       this._box(0.494, 0.898, 0.497, 0.906, 0.35, '#fbbf24', 0.95, { outline: false });
       this._box(0.503, 0.898, 0.506, 0.906, 0.35, '#fbbf24', 0.95, { outline: false });
-      // Kanopi teras pintu depan
       this._box(0.455, 0.892, 0.545, 0.945, 0.16, '#2b2540', 2.78);
 
-      // Pilar kecil & Lampu Tembok di sepanjang bagian depan kantor
       [0.14, 0.32, 0.455, 0.545, 0.69, 0.84].forEach(lx => {
         this._box(lx - 0.009, 0.888, lx + 0.009, 0.902, 3.4, '#e8d8c3', 0);
         this._wallLamp(lx, 0.905, 2.05);
       });
 
-      // ===== TANGGA KHUSUS KE LANTAI 2 =====
+      // TANGGA KHUSUS KE LANTAI 2
       for (let s = 0; s < 10; s++) {
         const frac = s / 9;
         const sy = frac * (FLOOR2_Y - 0.25);
         const sz = 0.535 - frac * 0.085;
         this._box(0.272, sz - 0.014, 0.300, sz + 0.014, 0.16, '#8d5b34', sy);
       }
-      // Pegangan tangga (railing)
       this._box(0.270, 0.45, 0.275, 0.54, 0.85, '#1f1a2e', FLOOR2_Y - 0.35);
 
-      // ===== LANTAI 2 (Dubbing, Naskah & Video AI, Kafe Luas, Tempat Tidur) =====
+      // LANTAI 2 (disembunyikan saat di Lantai 1 agar tidak menghalangi tampilan 3D)
       this._buildFloor2();
 
-      // ===== 11. EKSTERIOR BANGUNAN UTUH (MUNCUL OTOMATIS SAAT ZOOM JAUH) =====
+      // EKSTERIOR BANGUNAN UTUH (muncul saat zoom jauh)
       this._buildExteriorShell();
-    }
-
-    // Helper kotak 3D khusus Lantai 2 (tinggi yBase otomatis ditambah FLOOR2_Y)
-    _box2(x1, y1, x2, y2, h, color, yRel = 0, opt = {}) {
-      return this._box(x1, y1, x2, y2, h, color, FLOOR2_Y + yRel, opt);
     }
 
     _buildFloor2() {
       const T = window.THREE;
       this._f2Group = new T.Group();
       const addF2 = (x1, y1, x2, y2, h, color, yRel = 0, opt = {}) => {
-        const w = Math.max(0.06, (x2 - x1) * WORLD_W);
-        const d = Math.max(0.06, (y2 - y1) * WORLD_D);
-        const geo = new T.BoxGeometry(w, h, d);
-        const mat = new T.MeshLambertMaterial({ color, ...(opt.mat || {}) });
-        const m = new T.Mesh(geo, mat);
-        m.position.set(toX((x1 + x2) / 2), FLOOR2_Y + yRel + h / 2, toZ((y1 + y2) / 2));
-        if (opt.cast !== false) m.castShadow = true;
-        if (opt.recv !== false) m.receiveShadow = true;
-        if (opt.outline !== false) m.add(new T.LineSegments(new T.EdgesGeometry(geo), this._outlineMat));
-        this._f2Group.add(m);
-        return m;
+        return this._addBoxTo(this._f2Group, x1, y1, x2, y2, h, color, FLOOR2_Y + yRel, opt);
       };
 
-      // Lantai kayu & lantai kafe Lantai 2 (dinaikkan tebal & tinggi dinding Lt.2 = 3.15)
       const f2Floor = new T.Mesh(
         new T.PlaneGeometry(WORLD_W * 0.82, WORLD_D * 0.77),
         new T.MeshLambertMaterial({ map: makeWoodFloorTex() })
@@ -1352,7 +1296,6 @@
       f2Floor.receiveShadow = true;
       this._f2Group.add(f2Floor);
 
-      // Lantai keramik kotak hangat di area Kafe Luas Lantai 2
       const cafeFloor = new T.Mesh(
         new T.PlaneGeometry(WORLD_W * 0.30, WORLD_D * 0.34),
         new T.MeshLambertMaterial({ map: makeCafeFloorTex() })
@@ -1362,29 +1305,27 @@
       cafeFloor.receiveShadow = true;
       this._f2Group.add(cafeFloor);
 
-      // Dinding Lantai 2 lebih tinggi (3.15) + tekstur kayu hangat
       const wall2Tex = makeWoodWallTex('#e5c398', '#cfa36e');
       addF2(0.055, 0.13, 0.865, 0.15, 3.15, '#ffffff', 0, { mat: { map: wall2Tex } });
       addF2(0.055, 0.13, 0.072, 0.89, 3.15, '#efe2cf', 0);
       addF2(0.852, 0.55, 0.868, 0.89, 3.15, '#efe2cf', 0);
-      // Sekat pembagi zona Lantai 2 (dengan pintu terbuka)
       addF2(0.285, 0.15, 0.298, 0.43, 2.85, '#d6b48a', 0);
       addF2(0.545, 0.15, 0.558, 0.45, 2.85, '#d6b48a', 0);
       addF2(0.545, 0.55, 0.558, 0.88, 2.85, '#d6b48a', 0);
 
-      // Zona A (Kiri Atas Lt.2): Ruang Dubbing (booth kedap suara, mic kondensor, monitor)
+      // Zona A: Ruang Dubbing
       addF2(0.085, 0.17, 0.255, 0.19, 2.2, '#475569', 0);
       addF2(0.145, 0.22, 0.225, 0.27, 0.10, '#e3be8e', 0.76);
       addF2(0.180, 0.23, 0.190, 0.25, 0.38, '#18181b', 0.86, { outline: false });
       addF2(0.155, 0.20, 0.215, 0.215, 0.42, '#0f172a', 0.92);
 
-      // Zona B (Tengah Atas Lt.2): Meja Naskah Narasi (Ayi) & Generate Video AI (Bima)
+      // Zona B: Meja Naskah Narasi & Generate Video AI
       addF2(0.325, 0.20, 0.405, 0.26, 0.10, '#e3be8e', 0.76);
       addF2(0.350, 0.21, 0.380, 0.24, 0.34, '#1e293b', 0.86);
       addF2(0.425, 0.20, 0.505, 0.26, 0.10, '#e3be8e', 0.76);
       addF2(0.450, 0.21, 0.480, 0.24, 0.34, '#38bdf8', 0.86);
 
-      // Zona C (Kanan Lt.2): Kafe Luas Lantai 2 (counter kopi panjang, mesin kopi, meja & kursi tamu)
+      // Zona C: Kafe Luas Lantai 2
       addF2(0.585, 0.57, 0.835, 0.62, 0.95, '#9c6644', 0);
       addF2(0.605, 0.575, 0.655, 0.615, 0.48, '#475569', 0.95);
       addF2(0.745, 0.575, 0.780, 0.590, 0.72, '#ffffff', 1.15, { mat: { map: makeMenuTex() }, outline: false });
@@ -1393,18 +1334,15 @@
         addF2(cx - 0.004, cy - 0.004, cx + 0.004, cy + 0.004, 0.72, '#7c5338', 0, { outline: false });
       });
 
-      // Zona D (Bawah Kiri Lt.2): Area Tempat Tidur / Istirahat Malam (6 kasur & bantal rapi)
+      // Zona D: Area Tempat Tidur Malam (8 ranjang)
       const bedCoords = [
         [0.11, 0.68], [0.20, 0.68], [0.29, 0.68], [0.38, 0.68],
         [0.11, 0.80], [0.20, 0.80], [0.29, 0.80], [0.38, 0.80]
       ];
+      const quiltCols = ['#60a5fa', '#f472b6', '#34d399', '#fbbf24', '#a78bfa', '#fb7185', '#38bdf8', '#f97316'];
       bedCoords.forEach(([bx, by], idx) => {
-        // Rangka ranjang kayu
         addF2(bx - 0.028, by - 0.042, bx + 0.028, by + 0.042, 0.24, '#8d5b34', 0);
-        // Kasur empuk & selimut warna-warni
-        const quiltCols = ['#60a5fa', '#f472b6', '#34d399', '#fbbf24', '#a78bfa', '#fb7185', '#38bdf8', '#f97316'];
         addF2(bx - 0.024, by - 0.036, bx + 0.024, by + 0.036, 0.14, quiltCols[idx % quiltCols.length], 0.24);
-        // Bantal putih
         addF2(bx - 0.018, by - 0.032, bx + 0.018, by - 0.014, 0.08, '#ffffff', 0.38, { outline: false });
       });
 
@@ -1430,32 +1368,27 @@
         return m;
       };
 
-      // === LANTAI 1: Dinding kaca depan kiri & kanan pintu (tinggi 3.4) ===
       addExtBox(0.068, 0.892, 0.468, 0.900, 3.25, '#bae6fd', 0.15, { opacity: 0.42 });
       addExtBox(0.532, 0.892, 0.858, 0.900, 3.25, '#bae6fd', 0.15, { opacity: 0.42 });
       addExtBox(0.05, 0.888, 0.468, 0.904, 0.22, '#d8c3a5', 0, { opacity: 1 });
       addExtBox(0.532, 0.888, 0.865, 0.904, 0.22, '#d8c3a5', 0, { opacity: 1 });
 
-      // Dak / pemisah Lantai 1 & Lantai 2 (siap untuk pengembangan Lantai 2)
-      addExtBox(0.045, 0.115, 0.875, 0.912, 0.30, '#e8dcc8', 3.40, { opacity: 1 });
-      addExtBox(0.875, 0.115, 0.975, 0.565, 0.30, '#e8dcc8', 3.40, { opacity: 1 });
-      addExtBox(0.045, 0.895, 0.875, 0.916, 0.22, '#1f1a2e', 3.44, { opacity: 1 });
+      addExtBox(0.045, 0.115, 0.875, 0.912, 0.30, '#e8dcc8', 3.55, { opacity: 1 });
+      addExtBox(0.875, 0.115, 0.975, 0.565, 0.30, '#e8dcc8', 3.55, { opacity: 1 });
+      addExtBox(0.045, 0.895, 0.875, 0.916, 0.22, '#1f1a2e', 3.59, { opacity: 1 });
 
-      // === LANTAI 2 (Ruang Atas Siap Pakai): Dinding samping, belakang, & fasad kaca depan ===
-      addExtBox(0.05, 0.12, 0.97, 0.145, 2.75, '#e8d8c3', 3.70, { opacity: 1 });
-      addExtBox(0.05, 0.12, 0.068, 0.90, 2.75, '#ede0d4', 3.70, { opacity: 1 });
-      addExtBox(0.858, 0.555, 0.872, 0.90, 2.75, '#ede0d4', 3.70, { opacity: 1 });
-      addExtBox(0.955, 0.12, 0.97, 0.56, 2.75, '#ede0d4', 3.70, { opacity: 1 });
-      // Fasad kaca lebar Lantai 2 menghadap jalan raya
-      addExtBox(0.068, 0.892, 0.858, 0.900, 2.55, '#93c5fd', 3.80, { opacity: 0.45 });
-      addExtBox(0.05, 0.888, 0.865, 0.908, 0.24, '#1f1a2e', 6.32, { opacity: 1 });
+      addExtBox(0.05, 0.12, 0.97, 0.145, 2.75, '#e8d8c3', 3.85, { opacity: 1 });
+      addExtBox(0.05, 0.12, 0.068, 0.90, 2.75, '#ede0d4', 3.85, { opacity: 1 });
+      addExtBox(0.858, 0.555, 0.872, 0.90, 2.75, '#ede0d4', 3.85, { opacity: 1 });
+      addExtBox(0.955, 0.12, 0.97, 0.56, 2.75, '#ede0d4', 3.85, { opacity: 1 });
+      addExtBox(0.068, 0.892, 0.858, 0.900, 2.55, '#93c5fd', 3.95, { opacity: 0.45 });
+      addExtBox(0.05, 0.888, 0.865, 0.908, 0.24, '#1f1a2e', 6.47, { opacity: 1 });
 
-      // Atap bangunan 2 lantai modern + Skylight + Papan Nama "ALLZA STUDIO AI"
-      addExtBox(0.045, 0.115, 0.875, 0.908, 0.30, '#f1e7d8', 6.45, { opacity: 1 });
-      addExtBox(0.875, 0.115, 0.975, 0.565, 0.30, '#f1e7d8', 6.45, { opacity: 1 });
-      addExtBox(0.045, 0.895, 0.875, 0.914, 0.48, '#3b3454', 6.72, { opacity: 1 });
-      addExtBox(0.32, 0.30, 0.68, 0.68, 0.08, '#93c5fd', 6.76, { opacity: 0.55 });
-      this._signMesh = addExtBox(0.33, 0.912, 0.67, 0.928, 0.82, '#ffffff', 6.58, { opacity: 1, mat: { map: makeSignTex() } });
+      addExtBox(0.045, 0.115, 0.875, 0.908, 0.30, '#f1e7d8', 6.60, { opacity: 1 });
+      addExtBox(0.875, 0.115, 0.975, 0.565, 0.30, '#f1e7d8', 6.60, { opacity: 1 });
+      addExtBox(0.045, 0.895, 0.875, 0.914, 0.48, '#3b3454', 6.87, { opacity: 1 });
+      addExtBox(0.32, 0.30, 0.68, 0.68, 0.08, '#93c5fd', 6.91, { opacity: 0.55 });
+      this._signMesh = addExtBox(0.33, 0.912, 0.67, 0.928, 0.82, '#ffffff', 6.73, { opacity: 1, mat: { map: makeSignTex() } });
 
       this._exteriorGroup.visible = false;
       this.scene.add(this._exteriorGroup);
@@ -1466,7 +1399,7 @@
       Object.entries(CAST).forEach(([id, p], i) => {
         const sheet = buildChibiSpriteSheet(p);
         const tex = new T.CanvasTexture(sheet);
-        tex.repeat.set(1 / 6, 1);
+        tex.repeat.set(1 / 8, 1);
         const mat = new T.SpriteMaterial({ map: tex, transparent: true });
         const sprite = new T.Sprite(mat);
         sprite.scale.set(1.9, 2.22, 1);
@@ -1497,11 +1430,11 @@
         if (!tm) return;
         const clean = s => String(s).slice(0, 5);
         this.prayers = [
-          { name: 'Subuh', time: clean(tm.Fajr), dur: 20 },
-          { name: 'Dzuhur', time: clean(tm.Dhuhr), dur: 25 },
-          { name: 'Ashar', time: clean(tm.Asr), dur: 20 },
+          { name: 'Subuh',   time: clean(tm.Fajr),    dur: 20 },
+          { name: 'Dzuhur',  time: clean(tm.Dhuhr),   dur: 25 },
+          { name: 'Ashar',   time: clean(tm.Asr),     dur: 20 },
           { name: 'Maghrib', time: clean(tm.Maghrib), dur: 20 },
-          { name: 'Isya', time: clean(tm.Isha), dur: 20 }
+          { name: 'Isya',    time: clean(tm.Isha),    dur: 20 }
         ];
       } catch (e) {}
     }
@@ -1524,10 +1457,8 @@
       if (this._floorBtn) {
         this._floorBtn.textContent = this._viewFloor === 2 ? '\u{1F3E2} Lt. 2' : '\u{1F3E2} Lt. 1';
       }
-      // Sesuaikan tinggi target kamera saat pindah lantai
       if (this.controls) {
-        const ty = this._viewFloor === 2 ? FLOOR2_Y + 0.6 : 0.5;
-        this.controls.target.y = ty;
+        this.controls.target.y = this._viewFloor === 2 ? FLOOR2_Y + 0.6 : 0.5;
         this.camera.position.y = this._viewFloor === 2 ? 24.5 : 22;
         this.controls.update();
       }
@@ -1542,22 +1473,29 @@
     _updatePrayerSchedule(nowMs) {
       if (nowMs - this._lastPrayerCheck < 1000) return;
       this._lastPrayerCheck = nowMs;
-      const d = new Date();
-      const hh = String(d.getHours()).padStart(2, '0'), mm = String(d.getMinutes()).padStart(2, '0');
-      const mins = d.getHours() * 60 + d.getMinutes(), isFriday = d.getDay() === 5;
+
+      const jkt = getJakartaNow();
+      const { hh, mm, mins, isFriday } = jkt;
+
       let current = null, nextP = null;
-      if (this._forcedPrayer) current = { name: this._forcedPrayer };
-      else {
+      if (this._forcedPrayer) {
+        current = { name: this._forcedPrayer };
+      } else {
         for (const p of this.prayers) {
-          const start = toMinutes(p.time), dur = (isFriday && p.name === 'Dzuhur') ? 40 : p.dur;
-          if (mins >= start && mins < start + dur) { current = { name: (isFriday && p.name === 'Dzuhur') ? 'Jumat' : p.name, time: p.time }; break; }
+          const start = toMinutes(p.time);
+          const dur = (isFriday && p.name === 'Dzuhur') ? 40 : p.dur;
+          if (mins >= start && mins < start + dur) {
+            current = { name: (isFriday && p.name === 'Dzuhur') ? 'Jumat' : p.name, time: p.time };
+            break;
+          }
           if (!nextP && start > mins) nextP = p;
         }
         if (!nextP) nextP = this.prayers[0];
       }
+
       this._clockLabel = current
-        ? `\u{1F552} ${hh}:${mm} \u2022 \u{1F54C} Waktu ${current.name}`
-        : `\u{1F552} ${hh}:${mm} \u2022 \u{1F54C} ${nextP.name} ${nextP.time}`;
+        ? `\u{1F552} ${hh}:${mm} WIB \u2022 \u{1F54C} Waktu ${current.name}`
+        : `\u{1F552} ${hh}:${mm} WIB \u2022 \u{1F54C} ${nextP.name} ${nextP.time}`;
 
       const prevName = this.activePrayer ? this.activePrayer.name : null;
       const curName = current ? current.name : null;
@@ -1566,7 +1504,7 @@
       const isShubuh = curName && curName.toLowerCase().includes('shubuh');
       if (isShubuh) {
         const preachers = ['allfin', 'rida', 'ayi', 'sarmain', 'bima', 'ikhsan'];
-        const slot = Math.floor(nowMs / 12000); // gantian ceramah tiap 12 detik
+        const slot = Math.floor(nowMs / 12000);
         this._shubuhPreacher = preachers[slot % preachers.length];
         this._shubuhTopic = this._shubuhTopics[slot % this._shubuhTopics.length];
       } else {
@@ -1602,8 +1540,7 @@
         });
       }
 
-      // Jam malam jam 22:00 (22:00 - 04:15): karakter yang tidak sedang sibuk tidur di kasur Lantai 2
-      const sleepWindow = !curName && (mins >= 22 * 60 || mins < 4 * 60 + 15);
+      const sleepWindow = !curName && (mins >= 22 * 60 || mins < 4 * 60 + 25);
       this._isSleepingNight = sleepWindow;
       if (sleepWindow) {
         Object.values(this.a).forEach(a => {
@@ -1620,7 +1557,6 @@
       }
     }
 
-    // Rute lintas lantai otomatis lewat tangga Lantai 1 <-> Lantai 2
     _planMove(a, tx, ty, targetFloor = 1) {
       const curFloor = a.floor || 1;
       if (curFloor === targetFloor) {
@@ -1634,6 +1570,39 @@
       const p1 = findPath(a.x, a.y, STAIR_TOP.x, STAIR_TOP.y).map(pt => ({ ...pt, floor: 2 }));
       const p2 = findPath(STAIR_BOTTOM.x, STAIR_BOTTOM.y, tx, ty).map(pt => ({ ...pt, floor: 1 }));
       return [...p1, ...p2];
+    }
+
+    wakeAll(note = 'Bangun & siap kerja!') {
+      const allfin = this.a['allfin'];
+      if (allfin) {
+        allfin.busy = 1;
+        allfin.sleeping = 0;
+        allfin.txt = 'Bangunkan tim!';
+        allfin.path = this._planMove(allfin, 0.34, 0.51, 1);
+      }
+      Object.values(this.a).forEach((a, i) => {
+        if (a.id === 'allfin') return;
+        a.sleeping = 0;
+        a.busy = 1;
+        a.txt = note;
+        const f2 = F2_WORK_SPOTS[a.id];
+        if (f2) a.path = this._planMove(a, f2.x, f2.y, 2);
+        else a.path = this._planMove(a, a.w[0], a.w[1], 1);
+        setTimeout(() => {
+          if (a.busy) {
+            a.busy = 0;
+            a.txt = '';
+            a.wait = 90 + i * 35;
+          }
+        }, 4200 + i * 250);
+      });
+      setTimeout(() => {
+        if (allfin) {
+          allfin.busy = 0;
+          allfin.txt = '';
+          allfin.path = this._planMove(allfin, allfin.w[0], allfin.w[1], 1);
+        }
+      }, 3600);
     }
 
     work(id, t) {
@@ -1655,7 +1624,7 @@
       if (this.activePrayer) {
         a.praying = 1;
         const shaf = MUSALA_SHAF[a.idx % MUSALA_SHAF.length];
-        a.path = findPath(a.x, a.y, shaf.x, shaf.y);
+        a.path = this._planMove(a, shaf.x, shaf.y, 1);
       }
     }
 
@@ -1676,62 +1645,62 @@
       const hideInterior = this._extAlpha > 0.65;
 
       if (!hideInterior) {
-      g.font = 'bold 10px system-ui, sans-serif'; g.textAlign = 'center';
-      ROOM_LABELS.forEach(r => {
-        if ((r.floor || 1) !== this._viewFloor) return;
-        const wy = r.floor === 2 ? FLOOR2_Y + 0.12 : 0.1;
-        const p = this._project(toX(r.x), wy, toZ(r.y));
-        if (!p.visible) return;
-        const tw = g.measureText(r.t).width + 12;
-        g.fillStyle = 'rgba(30,27,46,0.74)';
-        g.beginPath(); g.roundRect(p.x - tw / 2, p.y - 8, tw, 16, 8); g.fill();
-        g.fillStyle = '#fff'; g.fillText(r.t, p.x, p.y + 3.5);
-      });
+        g.font = 'bold 10px system-ui, sans-serif'; g.textAlign = 'center';
+        ROOM_LABELS.forEach(r => {
+          if ((r.floor || 1) !== this._viewFloor) return;
+          const wy = r.floor === 2 ? FLOOR2_Y + 0.12 : 0.1;
+          const p = this._project(toX(r.x), wy, toZ(r.y));
+          if (!p.visible) return;
+          const tw = g.measureText(r.t).width + 12;
+          g.fillStyle = 'rgba(30,27,46,0.74)';
+          g.beginPath(); g.roundRect(p.x - tw / 2, p.y - 8, tw, 16, 8); g.fill();
+          g.fillStyle = '#fff'; g.fillText(r.t, p.x, p.y + 3.5);
+        });
 
-      Object.values(this.a).forEach(a => {
-        if ((a.floor || 1) !== this._viewFloor) return;
-        const baseY = (a.floor === 2 ? FLOOR2_Y : 0) + 2.38;
-        const head = this._project(toX(a.x), baseY, toZ(a.y));
-        if (!head.visible) return;
-        const showBubble = a.txt || a.busy || (a.praying && this.activePrayer) || a.swimming || a.sleeping;
-        if (!showBubble) {
-          g.font = 'bold 10px system-ui, sans-serif'; g.textAlign = 'center';
-          const tw = g.measureText(a.n).width + 10;
-          g.fillStyle = 'rgba(255,255,255,0.9)';
-          g.beginPath(); g.roundRect(head.x - tw / 2, head.y - 8, tw, 15, 6); g.fill();
-          g.fillStyle = '#2b2540'; g.fillText(a.n, head.x, head.y + 2.5);
-          return;
-        }
-        let line2 = a.txt;
-        if (!a.txt && !a.busy) {
-          if (a.praying && this.activePrayer) {
-            if (a.preaching && !a.path.length) {
-              const shortTop = (this._shubuhTopic || 'Keberkahan waktu Shubuh').slice(0, 38);
-              line2 = `Sedang berkhotbah: ${shortTop}`;
-            } else {
-              line2 = a.path.length ? `Ke Musala (${this.activePrayer.name})` : `Sholat ${this.activePrayer.name} \u{1F54C}`;
-            }
-          } else if (a.swimming) {
-            line2 = a._drinking ? 'Minum di kolam \u{1F379}' : 'Berenang santai \u{1F3CA}';
-          } else if (a.sleeping) {
-            line2 = a.path.length ? 'Menuju kamar tidur Lt.2' : 'Tidur lelap (22:00) \u{1F634}';
+        Object.values(this.a).forEach(a => {
+          if ((a.floor || 1) !== this._viewFloor) return;
+          const baseY = (a.floor === 2 ? FLOOR2_Y : 0) + 2.38;
+          const head = this._project(toX(a.x), baseY, toZ(a.y));
+          if (!head.visible) return;
+          const showBubble = a.txt || a.busy || (a.praying && this.activePrayer) || a.swimming || a.sleeping;
+          if (!showBubble) {
+            g.font = 'bold 10px system-ui, sans-serif'; g.textAlign = 'center';
+            const tw = g.measureText(a.n).width + 10;
+            g.fillStyle = 'rgba(255,255,255,0.9)';
+            g.beginPath(); g.roundRect(head.x - tw / 2, head.y - 8, tw, 15, 6); g.fill();
+            g.fillStyle = '#2b2540'; g.fillText(a.n, head.x, head.y + 2.5);
+            return;
           }
-        }
+          let line2 = a.txt;
+          if (!a.txt && !a.busy) {
+            if (a.praying && this.activePrayer) {
+              if (a.preaching && !a.path.length) {
+                const shortTop = (this._shubuhTopic || 'Keberkahan waktu Shubuh').slice(0, 38);
+                line2 = `Sedang berkhotbah: ${shortTop}`;
+              } else {
+                line2 = a.path.length ? `Ke Musala (${this.activePrayer.name})` : `Sholat ${this.activePrayer.name} \u{1F54C}`;
+              }
+            } else if (a.swimming) {
+              line2 = a._drinking ? 'Minum di kolam \u{1F379}' : 'Berenang santai \u{1F3CA}';
+            } else if (a.sleeping) {
+              line2 = a.path.length ? 'Menuju kamar tidur Lt.2' : 'Tidur lelap (22:00) \u{1F634}';
+            }
+          }
 
-        g.font = 'bold 11px system-ui, sans-serif'; const nw = g.measureText(a.n).width + 18;
-        g.font = '11px system-ui, sans-serif'; const tw = line2 ? g.measureText(line2).width : 0;
-        const bw = Math.max(nw, tw) + 16, bh = line2 ? 34 : 20;
-        const bx = Math.max(6, Math.min(W - bw - 6, head.x - bw / 2));
-        const by = Math.max(6, head.y - bh - 6);
+          g.font = 'bold 11px system-ui, sans-serif'; const nw = g.measureText(a.n).width + 18;
+          g.font = '11px system-ui, sans-serif'; const tw = line2 ? g.measureText(line2).width : 0;
+          const bw = Math.max(nw, tw) + 16, bh = line2 ? 34 : 20;
+          const bx = Math.max(6, Math.min(W - bw - 6, head.x - bw / 2));
+          const by = Math.max(6, head.y - bh - 6);
 
-        g.fillStyle = '#fff'; g.strokeStyle = '#2b2540'; g.lineWidth = 1.5;
-        g.beginPath(); g.roundRect(bx, by, bw, bh, 8); g.fill(); g.stroke();
-        g.fillStyle = a.praying ? '#16a34a' : (a.dot || '#16a34a');
-        g.beginPath(); g.arc(bx + 10, by + 10, 3.5, 0, Math.PI * 2); g.fill();
-        g.textAlign = 'left'; g.fillStyle = '#1e1b2e'; g.font = 'bold 11px system-ui, sans-serif';
-        g.fillText(a.n, bx + 18, by + 13.5);
-        if (line2) { g.fillStyle = '#475569'; g.font = '11px system-ui, sans-serif'; g.fillText(line2, bx + 9, by + 28); }
-      });
+          g.fillStyle = '#fff'; g.strokeStyle = '#2b2540'; g.lineWidth = 1.5;
+          g.beginPath(); g.roundRect(bx, by, bw, bh, 8); g.fill(); g.stroke();
+          g.fillStyle = a.praying ? '#16a34a' : (a.dot || '#16a34a');
+          g.beginPath(); g.arc(bx + 10, by + 10, 3.5, 0, Math.PI * 2); g.fill();
+          g.textAlign = 'left'; g.fillStyle = '#1e1b2e'; g.font = 'bold 11px system-ui, sans-serif';
+          g.fillText(a.n, bx + 18, by + 13.5);
+          if (line2) { g.fillStyle = '#475569'; g.font = '11px system-ui, sans-serif'; g.fillText(line2, bx + 9, by + 28); }
+        });
       }
 
       if (this._clockLabel) {
@@ -1754,12 +1723,11 @@
 
     _getTargetPhase() {
       if (this.timeMode !== 'auto') return this.timeMode;
-      const d = new Date();
-      const m = d.getHours() * 60 + d.getMinutes();
-      if (m >= 330 && m < 600) return 'morning';  // 05:30 - 09:59
-      if (m >= 600 && m < 960) return 'day';      // 10:00 - 15:59
-      if (m >= 960 && m < 1095) return 'sunset';  // 16:00 - 18:14
-      return 'night';                             // 18:15 - 05:29
+      const { hNum: h } = getJakartaNow();
+      if (h >= 5 && h < 10) return 'morning';
+      if (h >= 10 && h < 16) return 'day';
+      if (h >= 16 && h < 18) return 'sunset';
+      return 'night';
     }
 
     _updateDayNight() {
@@ -1767,7 +1735,7 @@
       const phase = this._getTargetPhase();
       this._curPhase = phase;
       const th = TIME_THEMES[phase] || TIME_THEMES.day;
-      const k = 0.05; // transisi halus antar waktu
+      const k = 0.05;
 
       const targetSky = new T.Color(th.sky);
       this.scene.background.lerp(targetSky, k);
@@ -1781,16 +1749,12 @@
       this._sunLight.intensity += (th.sunInt - this._sunLight.intensity) * k;
       this._sunLight.position.lerp(new T.Vector3(...th.sunPos), k);
 
-      this._indoorLights.forEach(l => {
-        l.intensity += (th.indoorInt - l.intensity) * k;
-      });
-      if (this._starMat) {
-        this._starMat.opacity += (th.night * 0.9 - this._starMat.opacity) * k;
-      }
+      this._indoorLights.forEach(l => { l.intensity += (th.indoorInt - l.intensity) * k; });
+      if (this._starMat) this._starMat.opacity += (th.night * 0.9 - this._starMat.opacity) * k;
+
       const bulbTarget = new T.Color(th.night > 0.2 ? '#fde047' : '#e2e8f0');
       this._lampBulbs.forEach(m => m.color.lerp(bulbTarget, k));
 
-      // Papan nama "ALLZA STUDIO AI" menyala hangat saat sore & malam
       if (this._signMesh && this._signMesh.material) {
         const sm = this._signMesh.material;
         const glow = Math.max(th.night, th.indoorInt * 0.65);
@@ -1807,7 +1771,6 @@
       this._updateDayNight();
       if (this.controls) this.controls.update();
 
-      // Zoom jauh -> munculkan bangunan utuh (atap + kaca depan + papan nama)
       if (this._exteriorGroup && this.controls) {
         const dist = this.camera.position.distanceTo(this.controls.target);
         const targetExt = dist > 34 ? 1 : 0;
@@ -1820,7 +1783,6 @@
 
       this._updateTrafficAudio(t);
 
-      // Animasi mobil di jalan raya
       this._cars.forEach(c => {
         c.g.position.x += c.speed;
         if (c.g.position.x > 46) c.g.position.x = -46;
@@ -1859,7 +1821,6 @@
               a.pendingSwim = sw;
               a.path = this._planMove(a, POOL_ENTRY.x, POOL_ENTRY.y, 1);
             } else if (Math.random() < 0.35) {
-              // Jalan santai ke Kafe Luas Lantai 2
               const cSpot = F2_CAFE_SPOTS[(Math.random() * F2_CAFE_SPOTS.length) | 0];
               a.path = this._planMove(a, cSpot.x, cSpot.y, 2);
               a.wait = 300 + Math.random() * 400;
@@ -1894,11 +1855,13 @@
 
         a.tex.offset.x = frame / 8;
         a.sprite.position.set(toX(a.x), yPos, toZ(a.y));
-        a.ring.visible = !!a.busy;
-        if (a.busy) {
+        const onCurFloor = (a.floor || 1) === this._viewFloor;
+        a.sprite.visible = onCurFloor;
+        a.ring.visible = !!(a.busy && onCurFloor);
+        if (a.busy && onCurFloor) {
           const s = 1 + Math.sin(t / 220) * 0.08;
           a.ring.scale.set(s, s, 1);
-          a.ring.position.set(toX(a.x), 0.05, toZ(a.y));
+          a.ring.position.set(toX(a.x), floorBase + 0.05, toZ(a.y));
         }
       });
 
