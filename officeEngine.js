@@ -1,4 +1,4 @@
-/* officeEngine.js v5.5 - ALLZA STUDIO AI Full 3D HD (Bangunan Lebih Tinggi Siap Lantai 2 + Papan Nama ALLZA STUDIO AI)
+/* officeEngine.js v5.6 - ALLZA STUDIO AI Full 3D HD + Papan Nama ALLZA STUDIO AI Menyala Saat Malam Hari
    Tetap ringan untuk HP/iPad (low-poly, shadowMap 1024, tekstur 256px) & 100% kompatibel dengan index.html v5.0:
    - Putar 360° & Zoom (OrbitControls)
    - 8 Ruangan detail bergaya kartun 3D ber-outline tegas mirip ilustrasi
@@ -535,6 +535,7 @@
       this._lampBulbs = [];
       this._cars = [];
       this._extAlpha = 0;
+      this._signMesh = null;
 
       const parent = cv.parentElement;
       if (parent && getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
@@ -1077,7 +1078,7 @@
       addExtBox(0.875, 0.115, 0.975, 0.565, 0.30, '#f1e7d8', 6.45, { opacity: 1 });
       addExtBox(0.045, 0.895, 0.875, 0.914, 0.48, '#3b3454', 6.72, { opacity: 1 });
       addExtBox(0.32, 0.30, 0.68, 0.68, 0.08, '#93c5fd', 6.76, { opacity: 0.55 });
-      addExtBox(0.33, 0.912, 0.67, 0.928, 0.82, '#ffffff', 6.58, { opacity: 1, mat: { map: makeSignTex() } });
+      this._signMesh = addExtBox(0.33, 0.912, 0.67, 0.928, 0.82, '#ffffff', 6.58, { opacity: 1, mat: { map: makeSignTex() } });
 
       this._exteriorGroup.visible = false;
       this.scene.add(this._exteriorGroup);
@@ -1310,6 +1311,17 @@
       }
       const bulbTarget = new T.Color(th.night > 0.2 ? '#fde047' : '#e2e8f0');
       this._lampBulbs.forEach(m => m.color.lerp(bulbTarget, k));
+
+      // Papan nama "ALLZA STUDIO AI" menyala hangat saat sore & malam
+      if (this._signMesh && this._signMesh.material) {
+        const sm = this._signMesh.material;
+        const glow = Math.max(th.night, th.indoorInt * 0.65);
+        sm.color.lerp(new T.Color('#ffffff'), k);
+        if (sm.emissive) {
+          sm.emissive.lerp(new T.Color('#ff9d42'), k);
+          sm.emissiveIntensity += (glow * 0.95 - sm.emissiveIntensity) * k;
+        }
+      }
     }
 
     _tick(t) {
