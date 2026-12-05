@@ -351,8 +351,17 @@
       out.textContent = '✅ ' + list.length + ' model dimuat. Pilih salah satu dari daftar.';
       setSt(role, sec, i, 'ok', 'Berhasil');
     } catch (e) {
-      setSt(role, sec, i, classify(e), e.message);
-      out.textContent = '❌ ' + e.message;
+      if (s.p === 'elevenlabs' && e.status === 401 && /missing_permissions|models_read/i.test(e.message)) {
+        // key ElevenLabs dibatasi tanpa izin models_read: pakai daftar bawaan, key tetap bisa dipakai untuk suara
+        const list = ['eleven_multilingual_v2', 'eleven_flash_v2_5', 'eleven_turbo_v2_5', 'eleven_v3', 'eleven_monolingual_v1'].map(id => ({ id, name: '' }));
+        ML[stKey(role, sec, i)] = { p: s.p, list };
+        q(el, '[data-msearch]').value = '';
+        renderModels(el);
+        out.textContent = 'ℹ️ Key ini tidak punya izin models_read, jadi ditampilkan daftar bawaan. Tes koneksi tetap bisa dipakai.';
+      } else {
+        setSt(role, sec, i, classify(e), e.message);
+        out.textContent = '❌ ' + e.message;
+      }
     } finally { btn.disabled = false; }
     refreshChips();
   }
