@@ -44,6 +44,7 @@
 
   let cfg = defaults();
   const ST = {}; // status terakhir tiap slot (hanya di memori)
+  const ML = {}; // daftar model hasil 📥 Muat model: { p, list } per slot (hanya di memori)
 
   function readStore() {
     for (const s of [() => localStorage, () => sessionStorage]) {
@@ -137,6 +138,41 @@
 
   /* ---------- adapter penyedia ---------- */
   const A = {
+    async models(s, kind) {
+      let items = [];
+      if (s.p === 'anthropic') {
+        const d = await http('https://api.anthropic.com/v1/models?limit=1000', {
+          method: 'GET', headers: { 'x-api-key': s.key, 'anthropic-version': '2023-06-01' }
+        });
+        items = (d.data || []).map(m => ({ id: m.id, name: m.display_name || '' }));
+      } else if (s.p === 'gemini') {
+        const d = await http('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000', {
+          method: 'GET', headers: { 'x-goog-api-key': s.key }
+        });
+        items = (d.models || [])
+          .filter(m => !m.supportedGenerationMethods || m.supportedGenerationMethods.includes('generateContent'))
+          .map(m => ({ id: String(m.name || '').replace(/^models\//, ''), name: m.displayName || '' }));
+      } else if (s.p === 'elevenlabs') {
+        const d = await http('https://api.elevenlabs.io/v1/models', {
+          method: 'GET', headers: { 'xi-api-key': s.key }
+        });
+        items = (Array.isArray(d) ? d : []).filter(m => m.can_do_text_to_speech !== false).map(m => ({ id: m.model_id, name: m.name || '' }));
+      } else {
+        // classai, openai, kustom: format OpenAI (GET /models)
+        const d = await http(base(s) + '/models', { method: 'GET', headers: { Authorization: 'Bearer ' + s.key } });
+        const arr = Array.isArray(d) ? d : (d.data || d.models || []);
+        items = arr.map(m => typeof m === 'string' ? { id: m, name: '' } : { id: m.id || m.name || m.model, name: '' });
+        const rx = {
+          image: /image|dall|flux|sdxl|stable|imagen|midjourney/i,
+          voice: /tts|speech|voice|audio/i
+        };
+        const skip = /embed|whisper|moderation|rerank|tts|dall|image|transcri|speech|audio|realtime|sora|video/i;
+        const f = items.filter(m => m.id && (kind === 'text' ? !skip.test(m.id) : (rx[kind] || /./).test(m.id)));
+        if (f.length) items = f; // kalau penyaring terlalu ketat, tampilkan semua
+      }
+      const seen = new Set();
+      return items.filter(m => m.id && !seen.has(m.id) && seen.add(m.id)).sort((a, b) => a.id.localeCompare(b.id));
+    },
     async text(s, prompt) {
       if (s.p === 'anthropic') {
         const d = await http('https://api.anthropic.com/v1/messages', {
@@ -265,7 +301,8 @@
       '<label>API key<span class="aiKey"><input data-f="key" type="password" autocomplete="off" spellcheck="false"><button type="button" class="s" data-act="eye" title="Lihat/sembunyikan">👁</button></span></label>' +
       '<label class="full" data-wrap="base">Base URL (alamat API)<input data-f="base" placeholder="https://contoh.com/v1"></label>' +
       voice + size + note +
-      '<div class="full"><button type="button" class="s" data-act="test" style="margin:0">Tes koneksi</button> <span class="aiOut" data-out></span></div>' +
+      '<div class="full"><button type="button" class="s" data-act="models" style="margin:0">📥 Muat model</button> <button type="button" class="s" data-act="test" style="margin:0">Tes koneksi</button> <span class="aiOut" data-out></span></div>' +
+      '<div class="full aiMList" data-wrap="mlist" style="display:none"><input data-msearch placeholder="Cari model…" autocomplete="off"><select data-mpick size="6"></select><span class="aiOut" data-mcount></span></div>' +
       '</div>';
   }
 
@@ -275,8 +312,49 @@
     el.querySelectorAll('[data-f]').forEach(inp => { inp.value = s[inp.dataset.f] || ''; });
     const w = q(el, '[data-wrap="base"]'); if (w) w.style.display = s.p === 'custom' ? '' : 'none';
     const m = q(el, '[data-f="model"]'); if (m) m.placeholder = hint(kind, s.p);
+    renderModels(el);
     const st = ST[stKey(role, sec, i)], out = q(el, '[data-out]');
     if (out && st && st.t !== 'ok') out.textContent = '⚠️ ' + st.msg; else if (out && st) out.textContent = '✅ terakhir berhasil';
+  }
+
+  function renderModels(el) {
+    const wrap = q(el, '[data-wrap="mlist"]');
+    if (!wrap) return;
+    const role = el.dataset.role, sec = el.dataset.sec, i = +el.dataset.i;
+    const s = cfg.roles[role][sec][i], c = ML[stKey(role, sec, i)];
+    if (!c || c.p !== s.p) { wrap.style.display = 'none'; return; }
+    const term = q(el, '[data-msearch]').value.trim().toLowerCase();
+    const sel = q(el, '[data-mpick]');
+    const list = c.list.filter(m => !term || (m.id + ' ' + (m.name || '')).toLowerCase().includes(term));
+    sel.innerHTML = '';
+    list.forEach(m => sel.add(new Option(m.name && m.name !== m.id ? m.id + ' — ' + m.name : m.id, m.id)));
+    if (s.model && list.some(m => m.id === s.model)) sel.value = s.model; else sel.selectedIndex = -1;
+    q(el, '[data-mcount]').textContent = c.list.length + ' model' + (term ? ' (cocok: ' + list.length + ')' : '') + ' · klik untuk memilih';
+    wrap.style.display = '';
+  }
+
+  async function loadModels(el) {
+    const role = el.dataset.role, sec = el.dataset.sec, i = +el.dataset.i, kind = el.dataset.kind;
+    const s = cfg.roles[role][sec][i], out = q(el, '[data-out]');
+    if (kind === 'video') { out.textContent = 'Video: adapter menyusul (tahap 2).'; return; }
+    if (!s.p) { out.textContent = 'Pilih penyedia dulu.'; return; }
+    if (!s.key) { out.textContent = 'Isi API key dulu.'; return; }
+    if (s.p === 'custom' && !s.base) { out.textContent = 'Isi Base URL dulu.'; return; }
+    const btn = q(el, '[data-act="models"]');
+    btn.disabled = true; out.textContent = 'Memuat daftar model…';
+    try {
+      const list = await A.models(s, kind);
+      if (!list.length) { out.textContent = 'Penyedia tidak mengembalikan model apa pun.'; return; }
+      ML[stKey(role, sec, i)] = { p: s.p, list };
+      q(el, '[data-msearch]').value = '';
+      renderModels(el);
+      out.textContent = '✅ ' + list.length + ' model dimuat. Pilih salah satu dari daftar.';
+      setSt(role, sec, i, 'ok', 'Berhasil');
+    } catch (e) {
+      setSt(role, sec, i, classify(e), e.message);
+      out.textContent = '❌ ' + e.message;
+    } finally { btn.disabled = false; }
+    refreshChips();
   }
 
   async function testSlot(el) {
@@ -329,6 +407,7 @@
       '.aiSlot input,.aiSlot select{padding:7px 9px;font-size:12.5px;width:100%}' +
       '.aiKey{display:flex;gap:4px}.aiKey button{margin:0;padding:6px 9px}' +
       '.aiOut{font-size:12px;color:var(--mut);word-break:break-word}' +
+      '.aiMList{display:grid;gap:5px}.aiMList select{height:auto;min-height:120px}' +
       '.aiFoot{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;align-items:center}' +
       '@media(max-width:560px){.aiSlot{grid-template-columns:1fr}}';
     document.head.appendChild(css);
@@ -368,6 +447,19 @@
       const slot = b.closest('.aiSlot');
       if (b.dataset.act === 'eye') { const k = q(slot, '[data-f="key"]'); k.type = k.type === 'password' ? 'text' : 'password'; }
       if (b.dataset.act === 'test') testSlot(slot);
+      if (b.dataset.act === 'models') loadModels(slot);
+    });
+    dlg.addEventListener('input', ev => {
+      if (ev.target.matches && ev.target.matches('[data-msearch]')) renderModels(ev.target.closest('.aiSlot'));
+    });
+    dlg.addEventListener('change', ev => {
+      if (!(ev.target.matches && ev.target.matches('[data-mpick]'))) return;
+      const slot = ev.target.closest('.aiSlot'), v = ev.target.value;
+      if (!v) return;
+      cfg.roles[slot.dataset.role][slot.dataset.sec][+slot.dataset.i].model = v;
+      q(slot, '[data-f="model"]').value = v;
+      q(slot, '[data-out]').textContent = '✅ Model dipilih: ' + v;
+      persist(); refreshChips();
     });
 
     const g = id => dlg.querySelector('#' + id);
