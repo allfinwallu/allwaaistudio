@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kantor AI Video Studio 3D</title>
+<title>ALLZA STUDIO AI</title>
 <style>
 :root{--bg:#fff8ee;--card:#fff;--tx:#2b2540;--mut:#6b6485;--ac:#ff7a3d;--bd:#eadfce}
 @media(prefers-color-scheme:dark){:root{--bg:#1b1830;--card:#272344;--tx:#f1ecff;--mut:#b2abd1;--bd:#3a3560}}
@@ -26,7 +26,7 @@ select{padding:9px;border-radius:10px;border:1px solid var(--bd);background:var(
 .vrow{border:1px solid var(--bd);border-radius:12px;padding:10px;margin-top:8px}.vp{font-size:12px;color:var(--mut);margin:6px 0;white-space:pre-wrap}.vrow .row{flex-wrap:wrap}
 video{width:100%;max-height:60vh;border-radius:12px;background:#000}
 </style></head><body>
-<header><h1>🏢 Kantor AI Video Studio <small style="font-size:12px;color:var(--ac)">v5.0 3D</small></h1><p>Kantor 3D interaktif (putar 360° &amp; zoom) + produksi video HD otomatis.</p></header>
+<header><h1>🏢 ALLZA STUDIO AI <small style="font-size:12px;color:var(--ac)">v5.5 3D</small></h1><p>Kantor 3D interaktif (putar 360° &amp; zoom) + produksi video HD otomatis.</p></header>
 <main>
 <div class="card">
  <div class="stage"><canvas id="o"></canvas></div>
@@ -83,7 +83,7 @@ async function produce(){if(busy)return;busy=1;$('#rerender').disabled=1;try{
  off.work('bima','Render 0%');
  const{blob,ext}=await new VideoRenderer().render(S,p=>{off.say('bima','Render '+p+'%');stat('Bima merender video '+p+'%…')},{mood:$('#mood').value});off.rest('bima');
  if($('#v').src&&$('#v').src.startsWith('blob:'))URL.revokeObjectURL($('#v').src);
- const url=URL.createObjectURL(blob);$('#v').src=url;$('#dl').href=url;$('#dl').download='video-kantor-ai.'+ext;rows();
+ const url=URL.createObjectURL(blob);$('#v').src=url;$('#dl').href=url;$('#dl').download='allza-studio-ai.'+ext;rows();
  stat(miss?`Video jadi. ${miss} gambar/suara gagal dibuat dan diganti cadangan.`:'Video jadi!');off.work('allfin','Cek video');$('#dV').showModal();
 }catch(e){console.error(e);['sarmain','ikhsan','syifa','bima'].forEach(k=>off.rest(k));stat('Gagal: '+e.message)}finally{busy=0;$('#rerender').disabled=0}}
 function rows(){const box=$('#rows');box.textContent='';S.forEach((s,i)=>{const r=document.createElement('div');r.className='row';

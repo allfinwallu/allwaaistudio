@@ -1,4 +1,4 @@
-/* officeEngine.js v5.4 - Kantor AI Full 3D HD + Lampu Tembok & Pintu Depan + Bangunan Kaca Zoom-Out + Jalan Raya + Pagar Kolam + Berenang & Minum
+/* officeEngine.js v5.5 - ALLZA STUDIO AI Full 3D HD (Bangunan Lebih Tinggi Siap Lantai 2 + Papan Nama ALLZA STUDIO AI)
    Tetap ringan untuk HP/iPad (low-poly, shadowMap 1024, tekstur 256px) & 100% kompatibel dengan index.html v5.0:
    - Putar 360° & Zoom (OrbitControls)
    - 8 Ruangan detail bergaya kartun 3D ber-outline tegas mirip ilustrasi
@@ -483,7 +483,7 @@
     g.strokeStyle = '#ff7a3d'; g.lineWidth = 6; g.strokeRect(4, 4, 504, 88);
     g.fillStyle = '#ffffff'; g.font = 'bold 38px system-ui, sans-serif';
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('KANTOR AI STUDIO', 256, 50);
+    g.fillText('ALLZA STUDIO AI', 256, 50);
     return new THREE.CanvasTexture(c);
   }
 
@@ -901,20 +901,20 @@
 
       // Dinding luar bertekstur kayu hangat + krem
       const woodWall = makeWoodWallTex();
-      this._box(0.05, 0.12, 0.28, 0.145, 2.7, '#ffffff', 0, { mat: { map: woodWall } });
-      this._box(0.28, 0.12, 0.70, 0.145, 2.7, '#f5ebe0', 0);
-      this._box(0.70, 0.12, 0.97, 0.145, 2.7, '#ffffff', 0, { mat: { map: woodWall } });
-      this._box(0.05, 0.12, 0.068, 0.90, 2.5, '#ede0d4', 0);
-      this._box(0.955, 0.12, 0.97, 0.56, 2.5, '#ede0d4', 0);
+      this._box(0.05, 0.12, 0.28, 0.145, 3.6, '#ffffff', 0, { mat: { map: woodWall } });
+      this._box(0.28, 0.12, 0.70, 0.145, 3.6, '#f5ebe0', 0);
+      this._box(0.70, 0.12, 0.97, 0.145, 3.6, '#ffffff', 0, { mat: { map: woodWall } });
+      this._box(0.05, 0.12, 0.068, 0.90, 3.4, '#ede0d4', 0);
+      this._box(0.955, 0.12, 0.97, 0.56, 3.4, '#ede0d4', 0);
 
       // Sekat kaca berbingkai hitam
-      this._glassWall(0.28, 0.14, 0.292, 0.46, 2.2);
-      this._glassWall(0.70, 0.14, 0.712, 0.46, 2.2);
-      this._glassWall(0.71, 0.445, 0.86, 0.458, 2.0);
-      this._glassWall(0.26, 0.54, 0.272, 0.89, 2.0);
-      this._glassWall(0.455, 0.54, 0.467, 0.89, 2.0);
-      this._glassWall(0.655, 0.54, 0.667, 0.89, 2.0);
-      this._glassWall(0.855, 0.54, 0.867, 0.89, 2.0);
+      this._glassWall(0.28, 0.14, 0.292, 0.46, 2.8);
+      this._glassWall(0.70, 0.14, 0.712, 0.46, 2.8);
+      this._glassWall(0.71, 0.445, 0.86, 0.458, 2.6);
+      this._glassWall(0.26, 0.54, 0.272, 0.89, 2.6);
+      this._glassWall(0.455, 0.54, 0.467, 0.89, 2.6);
+      this._glassWall(0.655, 0.54, 0.667, 0.89, 2.6);
+      this._glassWall(0.855, 0.54, 0.867, 0.89, 2.6);
 
       // 1. RUANG SYUTING: Greenscreen, 2 softbox kuning, kamera tripod, partisi hijau
       this._box(0.072, 0.16, 0.088, 0.36, 2.15, '#22c55e', 0);
@@ -1013,21 +1013,21 @@
 
       // ===== 10. AREA DEPAN KANTOR: PILAR + PINTU DEPAN + LAMPU TEMBOK =====
       // Pintu kaca ganda depan kantor (sejajar jalan setapak tengah x: 0.47..0.53)
-      this._box(0.468, 0.890, 0.475, 0.902, 2.25, '#1e293b', 0);
-      this._box(0.525, 0.890, 0.532, 0.902, 2.25, '#1e293b', 0);
-      this._box(0.468, 0.890, 0.532, 0.904, 0.14, '#1e293b', 2.25);
+      this._box(0.468, 0.890, 0.475, 0.902, 2.65, '#1e293b', 0);
+      this._box(0.525, 0.890, 0.532, 0.902, 2.65, '#1e293b', 0);
+      this._box(0.468, 0.890, 0.532, 0.904, 0.14, '#1e293b', 2.65);
       // Daun pintu kaca kiri & kanan + gagang pintu emas
-      this._box(0.476, 0.894, 0.499, 0.899, 2.20, '#bae6fd', 0.02, { mat: { transparent: true, opacity: 0.38 }, cast: false, outline: false });
-      this._box(0.501, 0.894, 0.524, 0.899, 2.20, '#bae6fd', 0.02, { mat: { transparent: true, opacity: 0.38 }, cast: false, outline: false });
+      this._box(0.476, 0.894, 0.499, 0.899, 2.60, '#bae6fd', 0.02, { mat: { transparent: true, opacity: 0.38 }, cast: false, outline: false });
+      this._box(0.501, 0.894, 0.524, 0.899, 2.60, '#bae6fd', 0.02, { mat: { transparent: true, opacity: 0.38 }, cast: false, outline: false });
       this._box(0.494, 0.898, 0.497, 0.906, 0.35, '#fbbf24', 0.95, { outline: false });
       this._box(0.503, 0.898, 0.506, 0.906, 0.35, '#fbbf24', 0.95, { outline: false });
       // Kanopi teras pintu depan
-      this._box(0.455, 0.892, 0.545, 0.945, 0.14, '#2b2540', 2.38);
+      this._box(0.455, 0.892, 0.545, 0.945, 0.16, '#2b2540', 2.78);
 
       // Pilar kecil & Lampu Tembok di sepanjang bagian depan kantor
       [0.14, 0.32, 0.455, 0.545, 0.69, 0.84].forEach(lx => {
-        this._box(lx - 0.009, 0.888, lx + 0.009, 0.902, 2.3, '#e8d8c3', 0);
-        this._wallLamp(lx, 0.905, 1.72);
+        this._box(lx - 0.009, 0.888, lx + 0.009, 0.902, 3.4, '#e8d8c3', 0);
+        this._wallLamp(lx, 0.905, 2.05);
       });
 
       // ===== 11. EKSTERIOR BANGUNAN UTUH (MUNCUL OTOMATIS SAAT ZOOM JAUH) =====
@@ -1052,23 +1052,32 @@
         return m;
       };
 
-      // Dinding kaca depan kiri & kanan pintu (menutupi tampak depan saat zoom jauh)
-      addExtBox(0.068, 0.892, 0.468, 0.900, 2.55, '#bae6fd', 0.05, { opacity: 0.42 });
-      addExtBox(0.532, 0.892, 0.858, 0.900, 2.55, '#bae6fd', 0.05, { opacity: 0.42 });
-      // Bingkai atas & bawah kaca depan
-      addExtBox(0.05, 0.888, 0.865, 0.906, 0.24, '#1f1a2e', 2.52, { opacity: 1 });
+      // === LANTAI 1: Dinding kaca depan kiri & kanan pintu (tinggi 3.4) ===
+      addExtBox(0.068, 0.892, 0.468, 0.900, 3.25, '#bae6fd', 0.15, { opacity: 0.42 });
+      addExtBox(0.532, 0.892, 0.858, 0.900, 3.25, '#bae6fd', 0.15, { opacity: 0.42 });
       addExtBox(0.05, 0.888, 0.468, 0.904, 0.22, '#d8c3a5', 0, { opacity: 1 });
       addExtBox(0.532, 0.888, 0.865, 0.904, 0.22, '#d8c3a5', 0, { opacity: 1 });
 
-      // Atap bangunan modern (menutupi ruang kantor, membiarkan kolam renang tetap terbuka di kanan)
-      addExtBox(0.045, 0.115, 0.875, 0.908, 0.28, '#f1e7d8', 2.68, { opacity: 1 });
-      addExtBox(0.875, 0.115, 0.975, 0.565, 0.28, '#f1e7d8', 2.68, { opacity: 1 });
-      // List atap (parapet) bergaya modern
-      addExtBox(0.045, 0.895, 0.875, 0.912, 0.42, '#3b3454', 2.94, { opacity: 1 });
-      // Skylight kaca di tengah atap
-      addExtBox(0.32, 0.30, 0.68, 0.68, 0.08, '#93c5fd', 2.96, { opacity: 0.55 });
-      // Papan nama "KANTOR AI STUDIO" di atas kanopi depan
-      addExtBox(0.35, 0.905, 0.65, 0.922, 0.72, '#ffffff', 2.86, { opacity: 1, mat: { map: makeSignTex() } });
+      // Dak / pemisah Lantai 1 & Lantai 2 (siap untuk pengembangan Lantai 2)
+      addExtBox(0.045, 0.115, 0.875, 0.912, 0.30, '#e8dcc8', 3.40, { opacity: 1 });
+      addExtBox(0.875, 0.115, 0.975, 0.565, 0.30, '#e8dcc8', 3.40, { opacity: 1 });
+      addExtBox(0.045, 0.895, 0.875, 0.916, 0.22, '#1f1a2e', 3.44, { opacity: 1 });
+
+      // === LANTAI 2 (Ruang Atas Siap Pakai): Dinding samping, belakang, & fasad kaca depan ===
+      addExtBox(0.05, 0.12, 0.97, 0.145, 2.75, '#e8d8c3', 3.70, { opacity: 1 });
+      addExtBox(0.05, 0.12, 0.068, 0.90, 2.75, '#ede0d4', 3.70, { opacity: 1 });
+      addExtBox(0.858, 0.555, 0.872, 0.90, 2.75, '#ede0d4', 3.70, { opacity: 1 });
+      addExtBox(0.955, 0.12, 0.97, 0.56, 2.75, '#ede0d4', 3.70, { opacity: 1 });
+      // Fasad kaca lebar Lantai 2 menghadap jalan raya
+      addExtBox(0.068, 0.892, 0.858, 0.900, 2.55, '#93c5fd', 3.80, { opacity: 0.45 });
+      addExtBox(0.05, 0.888, 0.865, 0.908, 0.24, '#1f1a2e', 6.32, { opacity: 1 });
+
+      // Atap bangunan 2 lantai modern + Skylight + Papan Nama "ALLZA STUDIO AI"
+      addExtBox(0.045, 0.115, 0.875, 0.908, 0.30, '#f1e7d8', 6.45, { opacity: 1 });
+      addExtBox(0.875, 0.115, 0.975, 0.565, 0.30, '#f1e7d8', 6.45, { opacity: 1 });
+      addExtBox(0.045, 0.895, 0.875, 0.914, 0.48, '#3b3454', 6.72, { opacity: 1 });
+      addExtBox(0.32, 0.30, 0.68, 0.68, 0.08, '#93c5fd', 6.76, { opacity: 0.55 });
+      addExtBox(0.33, 0.912, 0.67, 0.928, 0.82, '#ffffff', 6.58, { opacity: 1, mat: { map: makeSignTex() } });
 
       this._exteriorGroup.visible = false;
       this.scene.add(this._exteriorGroup);
