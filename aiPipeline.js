@@ -1,11 +1,11 @@
-/* aiPipeline.js - Ide (Rida) -> Naskah (Ayi) -> Storyboard (Sarmain) -> Gambar (Ikhsan/Pollinations) -> Suara (Syifa/Puter.js)
-   Semua endpoint ada di CFG supaya mudah diganti kalau layanan gratis berubah. */
+/* aiPipeline.js v2 - Ide (Rida) -> Naskah (Ayi) -> Storyboard (Sarmain) -> Gambar (Ikhsan/Pollinations) -> Suara (Syifa/Puter.js)
+   Endpoint dan gaya ada di CFG/STYLES supaya mudah diganti. Fungsi *One dipakai untuk revisi per adegan. */
 const CFG={
  textUrl:'https://text.pollinations.ai/',
  imgUrl:'https://image.pollinations.ai/prompt/',
- imgW:540,imgH:960,imgTimeout:40000,scenes:5,
- style:'cartoon 3d illustration, vibrant colors, vertical composition, no text'
+ imgW:540,imgH:960,imgTimeout:40000,scenes:5
 };
+const STYLES={'Kartun 3D':'cartoon 3d illustration, vibrant colors, no text','Anime':'anime style illustration, vivid colors, no text','Realistis':'cinematic realistic photo, dramatic lighting, no text','Flat minimalis':'flat vector illustration, clean minimal shapes, no text'};
 const AIPipeline={
  ctx:null,
  audioCtx(){return this.ctx||(this.ctx=new (window.AudioContext||window.webkitAudioContext)())},
@@ -20,22 +20,22 @@ const AIPipeline={
  async script(idea,topic=''){
   const a=this.parse(await this.chat(`Tulis naskah narasi video pendek ${CFG.scenes} adegan berjudul "${idea}" dalam bahasa Indonesia santai. Tiap adegan 1-2 kalimat pendek. Balas HANYA array JSON berisi ${CFG.scenes} string.`)||'');
   return (a||[`Pernah kepikiran soal ${topic||idea}? Ini yang jarang dibahas.`,`${idea}. Kita mulai dari dasarnya.`,'Banyak orang salah di bagian awal, jadi perhatikan baik-baik.','Mulai dari langkah kecil dan lakukan konsisten setiap hari.','Kalau bermanfaat, simpan dan bagikan ke temanmu!']).map(String)},
- async revise(scenes,instruction){
-  const a=this.parse(await this.chat(`Revisi naskah video ini sesuai instruksi "${instruction}". Naskah: ${JSON.stringify(scenes)}. Balas HANYA array JSON string, satu per adegan.`)||'');
+ async revise(scenes,ins){
+  const a=this.parse(await this.chat(`Revisi naskah video ini sesuai instruksi "${ins}". Naskah: ${JSON.stringify(scenes)}. Balas HANYA array JSON string, satu per adegan.`)||'');
   return a?a.map(String):null},
- async storyboard(scenes){
-  const a=this.parse(await this.chat(`Untuk tiap adegan naskah berikut, tulis prompt gambar singkat dalam bahasa Inggris (tanpa teks di gambar). Naskah: ${JSON.stringify(scenes)}. Balas HANYA array JSON string.`)||'');
-  return scenes.map((s,i)=>(a&&a[i]?String(a[i]):s)+', '+CFG.style)},
- image(prompt,seed){return new Promise(res=>{const im=new Image();im.crossOrigin='anonymous';const t=setTimeout(()=>res(null),CFG.imgTimeout);
+ async reviseScene(text,ins){
+  const t=await this.chat(`Tulis ulang narasi satu adegan video ini sesuai instruksi "${ins}". Narasi: "${text}". Balas HANYA teks narasi barunya, 1-2 kalimat.`);
+  return t?t.trim().replace(/^["'\[]+|["'\]]+$/g,''):null},
+ async storyboard(texts){ // kembalikan prompt gambar (Inggris) per adegan
+  const a=this.parse(await this.chat(`Untuk tiap adegan naskah berikut, tulis prompt gambar singkat dalam bahasa Inggris (tanpa teks di gambar). Naskah: ${JSON.stringify(texts)}. Balas HANYA array JSON string.`)||'');
+  return texts.map((s,i)=>a&&a[i]?String(a[i]):s)},
+ image(prompt,style='Kartun 3D'){return new Promise(res=>{const im=new Image();im.crossOrigin='anonymous';const t=setTimeout(()=>res(null),CFG.imgTimeout);
   im.onload=()=>{clearTimeout(t);res(im)};im.onerror=()=>{clearTimeout(t);res(null)};
-  im.src=`${CFG.imgUrl}${encodeURIComponent(prompt)}?width=${CFG.imgW}&height=${CFG.imgH}&nologo=true&seed=${seed}`})},
- async images(sb,onP){const out=[];for(let i=0;i<sb.length;i++){onP&&onP(i+1,sb.length);out.push(await this.image(sb[i],Date.now()%9999+i))}return out},
- async voice(scenes,onP){
-  const ctx=this.audioCtx(),out=[];
-  for(let i=0;i<scenes.length;i++){onP&&onP(i+1,scenes.length);let buf=null;
-   const tries=[{provider:'openai',voice:'nova'},{language:'id-ID'},{}];
-   for(const o of tries){try{const au=await puter.ai.txt2speech(scenes[i],o);const ab=await (await fetch(au.src)).arrayBuffer();buf=await ctx.decodeAudioData(ab);break}catch(e){console.warn('txt2speech',o,e)}}
-   out.push(buf)}
-  return out}
+  im.src=`${CFG.imgUrl}${encodeURIComponent(prompt+', '+(STYLES[style]||''))}?width=${CFG.imgW}&height=${CFG.imgH}&nologo=true&seed=${Math.random()*99999|0}`})},
+ async voiceOne(text){
+  const ctx=this.audioCtx();
+  for(const o of [{provider:'openai',voice:'nova'},{language:'id-ID'},{}]){
+   try{const au=await puter.ai.txt2speech(text,o);const ab=await (await fetch(au.src)).arrayBuffer();return await ctx.decodeAudioData(ab)}catch(e){console.warn('txt2speech',o,e)}}
+  return null}
 };
-window.AIPipeline=AIPipeline;window.CFG=CFG;
+window.AIPipeline=AIPipeline;window.CFG=CFG;window.STYLES=STYLES;
