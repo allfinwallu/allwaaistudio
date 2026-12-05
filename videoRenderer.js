@@ -1,5 +1,7 @@
-/* videoRenderer.js v3 - latar gambar AI (pan/zoom + partikel) + pembawa narasi kartun (mulut ikut suara) + subtitle + musik -> MP4/WebM
-   scene: {text,img,buf,who}   const {blob,ext}=await new VideoRenderer().render(scenes, persen=>{}, {mood:'santai'}) */
+/* videoRenderer.js v3.2 (Safari iOS/iPadOS Fix)
+   Latar gambar AI / klip Veo (pan/zoom + partikel) + pembawa narasi kartun (mulut ikut suara) + subtitle + musik -> MP4/WebM
+   scene: {text,img,clip,buf,who}
+   const {blob,ext}=await new VideoRenderer().render(scenes, persen=>{}, {mood:'santai'}) */
 const PRESENTERS={
  allfin:{n:'Allfin',col:'#2f6fed',hair:'#222',acc:'tie'},
  nurma:{n:'Nurma',col:'#e8559b',hj:1,f:1,acc:'none'},
@@ -8,6 +10,7 @@ const PRESENTERS={
  sarmain:{n:'Sarmain',col:'#8b5cf6',hair:'#5a3a1a',acc:'beret'},
  ikhsan:{n:'Ikhsan',col:'#0ea5e9',hair:'#222',acc:'glasses'},
  syifa:{n:'Syifa',col:'#ec4899',hj:1,f:1,acc:'headset'},
+ dewi:{n:'Dewi',col:'#14b8a6',hj:1,f:1,acc:'glasses'},
  bima:{n:'Bima',col:'#ef4444',hair:'#222',acc:'cap'}};
 const MOODS={santai:{bpm:84,sc:[0,2,4,7,9],root:220},semangat:{bpm:122,sc:[0,2,4,7,9],root:261.6},tenang:{bpm:64,sc:[0,3,5,7,10],root:196},tanpa:null};
 const SK='#f2c9a0';
@@ -21,7 +24,7 @@ class VideoRenderer{
  presenter(g,P,cx,cy,R,t,mo,el,side){
   const e=Math.min(1,el/.5),ease=1-Math.pow(1-e,3);cy+=(1-ease)*R*4+Math.sin(t*2.2)*R*.03;
   g.fillStyle='rgba(0,0,0,.22)';g.beginPath();g.ellipse(cx,cy+R*3.3,R*1.4,R*.25,0,0,7);g.fill();
-  const wave=el<1.6?2.55+Math.sin(t*10)*.3:1.45+Math.sin(t*2.4)*.12+mo*.15; // melambai lalu menunjuk sambil bicara
+  const wave=el<1.6?2.55+Math.sin(t*10)*.3:1.45+Math.sin(t*2.4)*.12+mo*.15;
   this.arm(g,cx-side*R*1.1,cy+R*1.4,-side,.18+Math.sin(t*2)*.03,R*1.5,R,P.col);
   g.fillStyle=P.col;g.beginPath();g.roundRect(cx-R*1.25,cy+R*.9,R*2.5,R*2.5,R*.6);g.fill();
   this.arm(g,cx+side*R*1.1,cy+R*1.4,side,wave,R*1.5,R,P.col);
@@ -59,24 +62,50 @@ class VideoRenderer{
   g.lineWidth=5;g.strokeStyle='rgba(0,0,0,.8)';g.fillStyle='#fff';ls.forEach((l,k)=>{g.strokeText(l,w/2,y0+k*w*.08);g.fillText(l,w/2,y0+k*w*.08)});
   g.fillStyle='rgba(255,255,255,.85)';g.fillRect(0,h-6,w*((i+p)/n),6);
   if(el<.35){g.fillStyle=`rgba(0,0,0,${1-el/.35})`;g.fillRect(0,0,w,h)}}
- music(ctx,dst,t0,total,mood){const M=MOODS[mood];if(!M)return;const mg=ctx.createGain();mg.gain.setValueAtTime(.11,t0);mg.gain.setValueAtTime(.11,t0+total-2);mg.gain.linearRampToValueAtTime(0,t0+total);mg.connect(dst);
+ music(ctx,dst,t0,total,mood){const M=MOODS[mood];if(!M)return;const mg=ctx.createGain();mg.gain.setValueAtTime(.11,t0);mg.gain.setValueAtTime(.11,t0+Math.max(.1,total-2));mg.gain.linearRampToValueAtTime(0,t0+total);mg.connect(dst);
   const step=60/M.bpm/2;
   for(let i=0,t=0;t<total;i++,t+=step){const lead=M.root*2*Math.pow(2,M.sc[(i*3+(i>>2))%M.sc.length]/12),notes=[[lead,'triangle',.5]];if(i%4==0)notes.push([M.root/2*Math.pow(2,M.sc[(i>>2)%M.sc.length]/12),'sine',1]);
    notes.forEach(([f,ty,v])=>{if(ty=='triangle'&&i%3==2)return;const o=ctx.createOscillator(),e=ctx.createGain();o.type=ty;o.frequency.value=f;const a=t0+t;e.gain.setValueAtTime(0,a);e.gain.linearRampToValueAtTime(v,a+.02);e.gain.exponentialRampToValueAtTime(.001,a+step*(ty=='sine'?3.5:1.6));o.connect(e);e.connect(mg);o.start(a);o.stop(a+step*3.6)})}}
  async render(scenes,onP,opt={}){
   const{w,h}=this,cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');
-  const ctx=new (window.AudioContext||window.webkitAudioContext)(),dst=ctx.createMediaStreamDestination();
+  // Pakai ulang AudioContext dari AIPipeline agar tidak terkunci (suspended) di Safari iOS/iPadOS
+  const shared=window.AIPipeline&&typeof AIPipeline.audioCtx==='function'?AIPipeline.audioCtx():null;
+  const ctx=shared||new (window.AudioContext||window.webkitAudioContext)();
+  const ownCtx=!shared;
+  if(ctx.state==='suspended'){try{await Promise.race([ctx.resume(),new Promise(r=>setTimeout(r,800))])}catch(e){}}
+  const dst=ctx.createMediaStreamDestination();
   const durs=scenes.map(s=>s.buf?s.buf.duration+.7:4),total=durs.reduce((a,b)=>a+b,0);
   const st=cv.captureStream(30);
   const mt=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
   if(!mt)throw new Error('Browser tidak mendukung MediaRecorder');
   dst.stream.getAudioTracks().forEach(t=>st.addTrack(t));
-  const rc=new MediaRecorder(st,{mimeType:mt,videoBitsPerSecond:4e6}),ch=[];rc.ondataavailable=e=>e.data.size&&ch.push(e.data);
-  const stopped=new Promise(r=>rc.onstop=r);await ctx.resume();rc.start(250);
-  const t0=ctx.currentTime+.3;this.music(ctx,dst,t0,total,opt.mood);
-  let cur=-1,acc=0;scenes.forEach((s,i)=>{if(s.buf){const b=ctx.createBufferSource();b.buffer=s.buf;b.connect(dst);b.start(t0+acc+.2)}acc+=durs[i]});
-  await new Promise(res=>{const f=()=>{const e=ctx.currentTime-t0;if(e>=total)return res();if(e>=0){let i=0,a=0;while(i<scenes.length-1&&e>=a+durs[i]){a+=durs[i];i++}if(i!==cur){if(cur>=0&&scenes[cur].clip)scenes[cur].clip.pause();cur=i;const c=scenes[i].clip;if(c){c.currentTime=0;c.play().catch(()=>{})}}this.draw(g,scenes[i],i,scenes.length,(e-a)/durs[i],e-a,e)}onP&&onP(Math.min(99,e/total*100|0));requestAnimationFrame(f)};f()});
-  await new Promise(r=>setTimeout(r,400));scenes.forEach(s=>s.clip&&s.clip.pause());rc.stop();await stopped;ctx.close();
+  let rc;
+  try{rc=new MediaRecorder(st,{mimeType:mt,videoBitsPerSecond:4e6})}
+  catch(e){rc=new MediaRecorder(st,{mimeType:mt})}
+  const ch=[];rc.ondataavailable=e=>e.data.size&&ch.push(e.data);
+  const stopped=new Promise(r=>rc.onstop=r);
+  rc.start(250);
+  const useAudioClock=ctx.state==='running';
+  const t0=ctx.currentTime+.3;
+  const perfT0=performance.now()+300;
+  if(useAudioClock){
+   this.music(ctx,dst,t0,total,opt.mood);
+   let acc=0;scenes.forEach((s,i)=>{if(s.buf){const b=ctx.createBufferSource();b.buffer=s.buf;b.connect(dst);b.start(t0+acc+.2)}acc+=durs[i]});
+  }
+  let cur=-1;
+  await new Promise(res=>{const f=()=>{
+   const e=useAudioClock?(ctx.currentTime-t0):((performance.now()-perfT0)/1000);
+   if(e>=total)return res();
+   if(e>=0){let i=0,a=0;while(i<scenes.length-1&&e>=a+durs[i]){a+=durs[i];i++}
+    if(i!==cur){if(cur>=0&&scenes[cur].clip)scenes[cur].clip.pause();cur=i;const c=scenes[i].clip;if(c){c.currentTime=0;c.play().catch(()=>{})}}
+    this.draw(g,scenes[i],i,scenes.length,(e-a)/durs[i],e-a,e)}
+   onP&&onP(Math.min(99,Math.max(0,e/total*100|0)));
+   requestAnimationFrame(f)};f()});
+  await new Promise(r=>setTimeout(r,400));
+  scenes.forEach(s=>s.clip&&s.clip.pause());
+  rc.stop();await stopped;
+  st.getTracks().forEach(t=>t.stop());
+  if(ownCtx&&ctx.state!=='closed')ctx.close();
   const ext=mt.includes('mp4')?'mp4':'webm';return{blob:new Blob(ch,{type:mt.split(';')[0]}),ext}}
 }
 window.VideoRenderer=VideoRenderer;window.PRESENTERS=PRESENTERS;
