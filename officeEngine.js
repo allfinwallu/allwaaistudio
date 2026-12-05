@@ -1,4 +1,4 @@
-/* officeEngine.js v5.6 - ALLZA STUDIO AI Full 3D HD + Papan Nama ALLZA STUDIO AI Menyala Saat Malam Hari
+/* officeEngine.js v5.7 - ALLZA STUDIO AI Full 3D HD + Kontrol Mouse Rotate/Zoom/Pan (Klik-Tahan Kiri, Scroll, Klik-Tahan Kanan / Drag)
    Tetap ringan untuk HP/iPad (low-poly, shadowMap 1024, tekstur 256px) & 100% kompatibel dengan index.html v5.0:
    - Putar 360° & Zoom (OrbitControls)
    - 8 Ruangan detail bergaya kartun 3D ber-outline tegas mirip ilustrasi
@@ -585,14 +585,33 @@
 
       if (T.OrbitControls) {
         this.controls = new T.OrbitControls(this.camera, this.cv);
+        this.controls.enableRotate = true;
+        this.controls.enableZoom = true;
+        this.controls.enablePan = true;
+        this.controls.rotateSpeed = 0.85;
+        this.controls.zoomSpeed = 1.05;
+        this.controls.panSpeed = 0.8;
         this.controls.enableDamping = true;
         this.controls.dampingFactor = 0.08;
-        this.controls.maxPolarAngle = Math.PI / 2.2;
+        this.controls.maxPolarAngle = Math.PI / 2.18;
         this.controls.minDistance = 9;
         this.controls.maxDistance = 68;
         this.controls.target.set(0.4, 0.5, 0.3);
+        if (T.MOUSE) {
+          this.controls.mouseButtons = {
+            LEFT: T.MOUSE.ROTATE,
+            MIDDLE: T.MOUSE.DOLLY,
+            RIGHT: T.MOUSE.PAN
+          };
+        }
         this.controls.update();
       }
+
+      // Jaga kursor mouse jelas saat memutar (rotate) dengan klik-tahan kiri
+      this.cv.style.cursor = 'grab';
+      this.cv.addEventListener('pointerdown', () => { this.cv.style.cursor = 'grabbing'; });
+      window.addEventListener('pointerup', () => { this.cv.style.cursor = 'grab'; });
+      this.cv.addEventListener('contextmenu', e => e.preventDefault());
 
       // Pencahayaan dinamis Siang / Sore / Malam
       this._hemiLight = new T.HemisphereLight('#fffdf8', '#c8d4e6', 0.88);
