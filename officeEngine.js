@@ -1,10 +1,9 @@
-/* officeEngine.js v5.0 - Kantor AI Full 3D (Three.js + OrbitControls 360° & Zoom + Ringan untuk HP)
-   Fitur lengkap:
-   - 8 Ruangan 3D kartun bertekstur kayu, kaca transparan, karpet Musala + Mihrab, & Kolam Renang animasi
-   - 9 Karyawan Chibi Spritesheet (Billboard 3D)
-   - Grid A* Pathfinding (anti tembus tembok & furnitur) + kecepatan jalan santai
-   - Jadwal Sholat Realtime WIB (otomatis ke Musala saat waktu sholat) + badge jam
-   - Kompatibel 100% dengan index.html: new OfficeEngine(canvas), start(), work(), say(), rest(), resetCamera(), testPrayer()
+/* officeEngine.js v5.1 - Kantor AI Full 3D HD Aesthetic (Cartoon Outlines + Soft Shadows + Rich Procedural Textures)
+   Tetap ringan untuk HP/iPad (low-poly, shadowMap 1024, tekstur 256px) & 100% kompatibel dengan index.html v5.0:
+   - Putar 360° & Zoom (OrbitControls)
+   - 8 Ruangan detail bergaya kartun 3D ber-outline tegas mirip ilustrasi
+   - 9 Karyawan Chibi Spritesheet + Grid A* Pathfinding (anti tembus tembok/furnitur)
+   - Jadwal Sholat Realtime WIB (otomatis ke Musala) + kecepatan jalan santai
 */
 (() => {
   const GW = 64, GH = 36;
@@ -12,32 +11,22 @@
   const toX = nx => (nx - 0.5) * WORLD_W;
   const toZ = ny => (ny - 0.5) * WORLD_D;
 
-  // Peta halangan 64x36 [x1, y1, x2, y2] selaras 100% dengan dinding & furnitur 3D
+  // Peta halangan 64x36 [x1, y1, x2, y2]
   const BLOCKS = [
     [0.00, 0.00, 1.00, 0.14], [0.00, 0.89, 1.00, 1.00],
     [0.00, 0.00, 0.06, 1.00], [0.96, 0.00, 1.00, 1.00],
-    // Sekat baris atas
     [0.27, 0.14, 0.30, 0.46], [0.69, 0.14, 0.72, 0.46],
-    // Ruang Syuting
     [0.06, 0.14, 0.18, 0.37], [0.06, 0.38, 0.21, 0.47], [0.20, 0.28, 0.24, 0.36],
-    // Ruang Kerja (6 meja)
     [0.35, 0.21, 0.43, 0.27], [0.46, 0.21, 0.54, 0.27], [0.56, 0.21, 0.64, 0.27],
     [0.34, 0.33, 0.42, 0.39], [0.45, 0.33, 0.53, 0.39], [0.55, 0.33, 0.63, 0.39],
-    // Ruang Diskusi
     [0.76, 0.27, 0.85, 0.35], [0.71, 0.43, 0.86, 0.47],
-    // Sekat baris bawah
     [0.25, 0.54, 0.28, 0.89], [0.45, 0.54, 0.47, 0.89],
     [0.65, 0.54, 0.67, 0.89], [0.85, 0.54, 0.88, 0.89],
-    // Ruang Santai
     [0.07, 0.53, 0.22, 0.67], [0.06, 0.68, 0.12, 0.83],
     [0.13, 0.72, 0.20, 0.78], [0.10, 0.81, 0.20, 0.89],
-    // Ruang Game
     [0.33, 0.53, 0.45, 0.71], [0.27, 0.67, 0.31, 0.83], [0.33, 0.78, 0.44, 0.86],
-    // Ruang Ngopi
     [0.52, 0.53, 0.65, 0.76], [0.46, 0.82, 0.54, 0.89],
-    // Musala
     [0.71, 0.53, 0.79, 0.67], [0.79, 0.63, 0.84, 0.70], [0.81, 0.81, 0.86, 0.89],
-    // Kolam Renang (air)
     [0.90, 0.64, 0.99, 0.89]
   ];
 
@@ -150,7 +139,6 @@
     return `rgb(${r},${g},${b})`;
   }
 
-  // Generator spritesheet Chibi 4-frame (idle, walkL, walkR, work)
   function buildChibiSpriteSheet(cfg) {
     const FW = 96, FH = 112;
     const cv = document.createElement('canvas');
@@ -257,30 +245,134 @@
     return cv;
   }
 
-  // Tekstur prosedural ringan (256px) agar tidak butuh file gambar besar & tetap tajam di HP
-  function makeWoodTex(base = '#f2dec0', line = '#dfc39b') {
+  // ===== TEKSTUR PROSEDURAL HD RINGAN =====
+  function makeWoodFloorTex() {
     const c = document.createElement('canvas'); c.width = 256; c.height = 256;
     const g = c.getContext('2d');
-    g.fillStyle = base; g.fillRect(0, 0, 256, 256);
-    g.strokeStyle = line; g.lineWidth = 2;
-    for (let y = 0; y < 256; y += 32) {
-      g.beginPath(); g.moveTo(0, y); g.lineTo(256, y); g.stroke();
-      const ox = (y / 32) % 2 ? 128 : 48;
-      g.beginPath(); g.moveTo(ox, y); g.lineTo(ox, y + 32); g.stroke();
+    const planks = ['#f7e6c9', '#f3dfb9', '#f9ebd2', '#efd8b0'];
+    for (let i = 0; i < 8; i++) {
+      g.fillStyle = planks[i % planks.length];
+      g.fillRect(0, i * 32, 256, 32);
+      // Serat kayu halus
+      g.strokeStyle = 'rgba(180, 130, 75, 0.14)'; g.lineWidth = 1;
+      for (let k = 0; k < 3; k++) {
+        g.beginPath(); g.moveTo(0, i * 32 + 6 + k * 9); g.lineTo(256, i * 32 + 8 + k * 9); g.stroke();
+      }
+      // Garis sambungan papan
+      g.strokeStyle = 'rgba(155, 110, 60, 0.35)'; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(0, i * 32); g.lineTo(256, i * 32); g.stroke();
+      const ox = (i % 2) ? 140 : 60;
+      g.beginPath(); g.moveTo(ox, i * 32); g.lineTo(ox, i * 32 + 32); g.stroke();
     }
     const tx = new THREE.CanvasTexture(c);
-    tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(8, 5);
+    tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(6, 4);
     return tx;
+  }
+
+  function makeWoodWallTex(c1 = '#ddb98c', c2 = '#cfa574') {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+    const g = c.getContext('2d');
+    for (let x = 0; x < 128; x += 16) {
+      g.fillStyle = (x / 16) % 2 ? c1 : c2;
+      g.fillRect(x, 0, 16, 128);
+      g.strokeStyle = 'rgba(90, 55, 25, 0.25)'; g.lineWidth = 1;
+      g.strokeRect(x, 0, 16, 128);
+    }
+    const tx = new THREE.CanvasTexture(c);
+    tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(3, 1);
+    return tx;
+  }
+
+  function makeWhiteboardTex() {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 140;
+    const g = c.getContext('2d');
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 140);
+    g.strokeStyle = '#64748b'; g.lineWidth = 8; g.strokeRect(4, 4, 248, 132);
+    // Sticky notes & diagram
+    const notes = [[28,28,'#fde047'],[72,32,'#86efac'],[120,25,'#93c5fd'],[180,30,'#fda4af'],[50,76,'#fdba74'],[145,74,'#c4b5fd']];
+    notes.forEach(([x,y,col]) => {
+      g.fillStyle = col; g.fillRect(x, y, 30, 26);
+      g.strokeStyle = '#334155'; g.lineWidth = 1.2; g.strokeRect(x, y, 30, 26);
+    });
+    g.strokeStyle = '#475569'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(58, 42); g.lineTo(72, 42); g.moveTo(102, 42); g.lineTo(120, 42);
+    g.moveTo(150, 42); g.lineTo(180, 42); g.moveTo(80, 88); g.lineTo(145, 88); g.stroke();
+    return new THREE.CanvasTexture(c);
+  }
+
+  function makeNeonWallTex() {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+    const g = c.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 256, 128);
+    gr.addColorStop(0, '#1e1b4b'); gr.addColorStop(0.5, '#312e81'); gr.addColorStop(1, '#1e1b4b');
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 128);
+    g.lineCap = 'round';
+    g.strokeStyle = '#38bdf8'; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(20, 90); g.quadraticCurveTo(80, 20, 140, 70); g.stroke();
+    g.strokeStyle = '#f472b6'; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(110, 30); g.quadraticCurveTo(180, 100, 235, 35); g.stroke();
+    g.strokeStyle = '#facc15'; g.lineWidth = 3;
+    g.beginPath(); g.arc(200, 85, 16, 0, Math.PI * 2); g.stroke();
+    return new THREE.CanvasTexture(c);
+  }
+
+  function makeArcadeTex(accent = '#38bdf8') {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 192;
+    const g = c.getContext('2d');
+    g.fillStyle = accent; g.fillRect(0, 0, 128, 192);
+    // Header
+    g.fillStyle = '#fef08a'; g.fillRect(10, 10, 108, 26);
+    g.fillStyle = '#1e1b4b'; g.font = 'bold 14px sans-serif'; g.fillText('ARCADE', 34, 28);
+    // Layar game menyala
+    g.fillStyle = '#0f172a'; g.fillRect(14, 44, 100, 68);
+    g.fillStyle = '#4ade80'; g.fillRect(24, 92, 80, 10);
+    g.fillStyle = '#facc15'; g.beginPath(); g.arc(64, 72, 12, 0.2, Math.PI * 1.8); g.fill();
+    g.fillStyle = '#f43f5e'; g.beginPath(); g.arc(92, 72, 6, 0, Math.PI * 2); g.fill();
+    // Tombol kontrol
+    g.fillStyle = '#1e293b'; g.fillRect(14, 120, 100, 24);
+    ['#ef4444','#3b82f6','#22c55e','#eab308'].forEach((col, i) => {
+      g.fillStyle = col; g.beginPath(); g.arc(34 + i * 20, 132, 6, 0, Math.PI * 2); g.fill();
+    });
+    return new THREE.CanvasTexture(c);
+  }
+
+  function makeSajadahTex() {
+    const c = document.createElement('canvas'); c.width = 96; c.height = 144;
+    const g = c.getContext('2d');
+    g.fillStyle = '#739154'; g.fillRect(0, 0, 96, 144);
+    g.strokeStyle = '#e5d49e'; g.lineWidth = 4; g.strokeRect(8, 10, 80, 124);
+    g.strokeStyle = '#c9b36b'; g.lineWidth = 2.5;
+    g.beginPath(); g.moveTo(22, 122); g.lineTo(22, 54);
+    g.quadraticCurveTo(48, 22, 74, 54); g.lineTo(74, 122); g.closePath(); g.stroke();
+    return new THREE.CanvasTexture(c);
+  }
+
+  function makeMihrabTex() {
+    const c = document.createElement('canvas'); c.width = 160; c.height = 200;
+    const g = c.getContext('2d');
+    g.fillStyle = '#f6e7c5'; g.fillRect(0, 0, 160, 200);
+    g.strokeStyle = '#c89d42'; g.lineWidth = 8; g.strokeRect(8, 8, 144, 184);
+    g.strokeStyle = '#e2c578'; g.lineWidth = 3; g.strokeRect(18, 18, 124, 164);
+    const gr = g.createLinearGradient(0, 40, 0, 192);
+    gr.addColorStop(0, '#e5cc93'); gr.addColorStop(1, '#d3b26c');
+    g.fillStyle = gr;
+    g.beginPath(); g.moveTo(32, 192); g.lineTo(32, 92);
+    g.quadraticCurveTo(32, 42, 80, 28); g.quadraticCurveTo(128, 42, 128, 92);
+    g.lineTo(128, 192); g.closePath(); g.fill();
+    g.strokeStyle = '#b78b33'; g.lineWidth = 4; g.stroke();
+    return new THREE.CanvasTexture(c);
   }
 
   function makeWaterTex() {
     const c = document.createElement('canvas'); c.width = 128; c.height = 128;
     const g = c.getContext('2d');
-    g.fillStyle = '#38bdf8'; g.fillRect(0, 0, 128, 128);
+    const gr = g.createLinearGradient(0, 0, 128, 128);
+    gr.addColorStop(0, '#38bdf8'); gr.addColorStop(1, '#0ea5e9');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
     g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 3;
-    for (let y = 16; y < 128; y += 28) {
+    for (let y = 16; y < 128; y += 26) {
       g.beginPath();
-      for (let x = 0; x <= 128; x += 16) g.lineTo(x, y + Math.sin(x * 0.15 + y) * 4);
+      for (let x = 0; x <= 128; x += 16) g.lineTo(x, y + Math.sin(x * 0.16 + y) * 4);
       g.stroke();
     }
     const tx = new THREE.CanvasTexture(c);
@@ -288,15 +380,14 @@
     return tx;
   }
 
-  function makeMihrabTex() {
-    const c = document.createElement('canvas'); c.width = 128; c.height = 160;
+  function makeMenuTex() {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 128;
     const g = c.getContext('2d');
-    g.fillStyle = '#f5e6c4'; g.fillRect(0, 0, 128, 160);
-    g.strokeStyle = '#c9a24b'; g.lineWidth = 6; g.strokeRect(6, 6, 116, 148);
-    g.fillStyle = '#e5cf9b';
-    g.beginPath(); g.moveTo(26, 154); g.lineTo(26, 72);
-    g.quadraticCurveTo(26, 28, 64, 18); g.quadraticCurveTo(102, 28, 102, 72);
-    g.lineTo(102, 154); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#1f2937'; g.fillRect(0, 0, 128, 128);
+    g.strokeStyle = '#92400e'; g.lineWidth = 8; g.strokeRect(4, 4, 120, 120);
+    g.fillStyle = '#fef3c7'; g.font = 'bold 16px sans-serif'; g.fillText('KOPI MENU', 20, 32);
+    g.fillStyle = '#d1d5db';
+    for (let y = 50; y < 110; y += 16) { g.fillRect(18, y, 62, 4); g.fillRect(92, y, 18, 4); }
     return new THREE.CanvasTexture(c);
   }
 
@@ -304,11 +395,11 @@
     { t: 'Ruang Syuting', x: 0.17, y: 0.48 },
     { t: 'Ruang Kerja',   x: 0.49, y: 0.48 },
     { t: 'Ruang Diskusi', x: 0.82, y: 0.48 },
-    { t: 'Ruang Santai',  x: 0.15, y: 0.91 },
-    { t: 'Ruang Game',    x: 0.36, y: 0.91 },
-    { t: 'Ruang Ngopi',   x: 0.56, y: 0.91 },
-    { t: 'Musala',        x: 0.76, y: 0.91 },
-    { t: 'Kolam Renang',  x: 0.93, y: 0.91 }
+    { t: 'Ruang Santai',  x: 0.15, y: 0.92 },
+    { t: 'Ruang Game',    x: 0.36, y: 0.92 },
+    { t: 'Ruang Ngopi',   x: 0.56, y: 0.92 },
+    { t: 'Musala',        x: 0.76, y: 0.92 },
+    { t: 'Kolam Renang',  x: 0.93, y: 0.92 }
   ];
 
   class OfficeEngine {
@@ -324,7 +415,6 @@
       this._clockLabel = '';
       this._fetchPrayerTimes(opt.city || 'Serang', opt.country || 'Indonesia');
 
-      // Buat overlay 2D transparan di atas canvas WebGL untuk balon chat & jam yang selalu tajam
       const parent = cv.parentElement;
       if (parent && getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
       this.ov = document.createElement('canvas');
@@ -342,38 +432,45 @@
     _initThree() {
       const T = window.THREE;
       this.scene = new T.Scene();
-      this.scene.background = new T.Color('#e8f1fa');
+      this.scene.background = new T.Color('#eef4fb');
 
-      this.camera = new T.PerspectiveCamera(36, 16 / 9, 0.5, 120);
-      this.camera.position.set(0, 21, 22);
+      this.camera = new T.PerspectiveCamera(35, 16 / 9, 0.5, 120);
+      this.camera.position.set(0.5, 22, 23.5);
 
-      // Ringan untuk HP: batas pixelRatio maks 1.5, tanpa shadowMap berat
       this.renderer = new T.WebGLRenderer({ canvas: this.cv, antialias: true, powerPreference: 'default' });
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+      this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.type = T.PCFSoftShadowMap;
 
       if (T.OrbitControls) {
         this.controls = new T.OrbitControls(this.camera, this.cv);
         this.controls.enableDamping = true;
         this.controls.dampingFactor = 0.08;
-        this.controls.maxPolarAngle = Math.PI / 2.25;
+        this.controls.maxPolarAngle = Math.PI / 2.2;
         this.controls.minDistance = 9;
-        this.controls.maxDistance = 42;
-        this.controls.target.set(0, 0.5, 0.5);
+        this.controls.maxDistance = 44;
+        this.controls.target.set(0.4, 0.5, 0.3);
         this.controls.update();
       }
 
-      this.scene.add(new T.HemisphereLight('#fffdf8', '#b8c4d8', 0.92));
-      const dir = new T.DirectionalLight('#fff5e4', 0.62);
-      dir.position.set(14, 24, 16);
-      this.scene.add(dir);
+      // Pencahayaan hangat & lembut
+      this.scene.add(new T.HemisphereLight('#fffdf8', '#c8d4e6', 0.88));
+      const sun = new T.DirectionalLight('#fff6e5', 0.68);
+      sun.position.set(16, 28, 18);
+      sun.castShadow = true;
+      sun.shadow.mapSize.width = 1024;
+      sun.shadow.mapSize.height = 1024;
+      sun.shadow.camera.left = -20; sun.shadow.camera.right = 20;
+      sun.shadow.camera.top = 14; sun.shadow.camera.bottom = -14;
+      sun.shadow.bias = -0.0005;
+      this.scene.add(sun);
+
+      this._outlineMat = new T.LineBasicMaterial({ color: '#2b2540', transparent: true, opacity: 0.55 });
     }
 
     resetCamera() {
-      this.camera.position.set(0, 21, 22);
-      if (this.controls) {
-        this.controls.target.set(0, 0.5, 0.5);
-        this.controls.update();
-      }
+      this.camera.position.set(0.5, 22, 23.5);
+      if (this.controls) { this.controls.target.set(0.4, 0.5, 0.3); this.controls.update(); }
     }
 
     _resize() {
@@ -382,135 +479,204 @@
       this.renderer.setSize(w, h, false);
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
       this.ov.width = Math.round(w * dpr);
       this.ov.height = Math.round(h * dpr);
       this.og.setTransform(dpr, 0, 0, dpr, 0, 0);
       this._vw = w; this._vh = h;
     }
 
-    _box(x1, y1, x2, y2, h, color, yBase = 0, matOpt = {}) {
+    // Helper kotak 3D dengan outline kartun + bayangan lembut
+    _box(x1, y1, x2, y2, h, color, yBase = 0, opt = {}) {
       const T = window.THREE;
-      const w = Math.max(0.08, (x2 - x1) * WORLD_W);
-      const d = Math.max(0.08, (y2 - y1) * WORLD_D);
+      const w = Math.max(0.06, (x2 - x1) * WORLD_W);
+      const d = Math.max(0.06, (y2 - y1) * WORLD_D);
       const geo = new T.BoxGeometry(w, h, d);
-      const mat = new T.MeshLambertMaterial({ color, ...matOpt });
+      const mat = new T.MeshLambertMaterial({ color, ...(opt.mat || {}) });
       const m = new T.Mesh(geo, mat);
       m.position.set(toX((x1 + x2) / 2), yBase + h / 2, toZ((y1 + y2) / 2));
+      if (opt.cast !== false) m.castShadow = true;
+      if (opt.recv !== false) m.receiveShadow = true;
+      if (opt.outline !== false) {
+        m.add(new T.LineSegments(new T.EdgesGeometry(geo), this._outlineMat));
+      }
       this.scene.add(m);
       return m;
     }
 
-    _glassWall(x1, y1, x2, y2, h = 2.1) {
-      this._box(x1, y1, x2, y2, h, '#cceeff', 0, { transparent: true, opacity: 0.28 });
-      this._box(x1, y1, x2, y2, 0.12, '#1f1a2e', h);
-      this._box(x1, y1, x2, y2, 0.12, '#1f1a2e', 0);
+    _glassWall(x1, y1, x2, y2, h = 2.15) {
+      this._box(x1, y1, x2, y2, h, '#cceeff', 0, {
+        mat: { transparent: true, opacity: 0.24 }, cast: false, outline: false
+      });
+      this._box(x1, y1, x2, y2, 0.11, '#262335', h, { cast: false });
+      this._box(x1, y1, x2, y2, 0.11, '#262335', 0, { cast: false });
     }
 
-    _plant(nx, ny) {
+    _plant(nx, ny, s = 1) {
       const T = window.THREE;
       const g = new T.Group();
-      const pot = new T.Mesh(new T.CylinderGeometry(0.28, 0.22, 0.45, 8), new T.MeshLambertMaterial({ color: '#d6ccc2' }));
-      pot.position.y = 0.22; g.add(pot);
-      const leaf = new T.Mesh(new T.DodecahedronGeometry(0.45, 0), new T.MeshLambertMaterial({ color: '#2f9e44' }));
-      leaf.position.y = 0.78; g.add(leaf);
+      const pot = new T.Mesh(new T.CylinderGeometry(0.28 * s, 0.21 * s, 0.45 * s, 10), new T.MeshLambertMaterial({ color: '#e5dcd2' }));
+      pot.position.y = 0.22 * s; pot.castShadow = true; g.add(pot);
+      const soil = new T.Mesh(new T.CylinderGeometry(0.24 * s, 0.24 * s, 0.05 * s, 10), new T.MeshLambertMaterial({ color: '#5c4033' }));
+      soil.position.y = 0.45 * s; g.add(soil);
+      const leafMat = new T.MeshLambertMaterial({ color: '#2f9e44' });
+      const leafMat2 = new T.MeshLambertMaterial({ color: '#40c057' });
+      [[0, 0.85, 0, 0.38], [0.22, 0.72, 0.15, 0.26], [-0.22, 0.74, -0.12, 0.28], [0.1, 0.7, -0.22, 0.24]].forEach(([x, y, z, r], i) => {
+        const l = new T.Mesh(new T.DodecahedronGeometry(r * s, 0), i % 2 ? leafMat2 : leafMat);
+        l.position.set(x * s, y * s, z * s); l.castShadow = true; g.add(l);
+      });
       g.position.set(toX(nx), 0, toZ(ny));
       this.scene.add(g);
     }
 
     _desk(cx, cy) {
-      this._box(cx - 0.038, cy - 0.025, cx + 0.038, cy + 0.025, 0.12, '#deb887', 0.78);
-      // Kaki meja
-      this._box(cx - 0.034, cy - 0.020, cx - 0.028, cy + 0.020, 0.78, '#b58d5e', 0);
-      this._box(cx + 0.028, cy - 0.020, cx + 0.034, cy + 0.020, 0.78, '#b58d5e', 0);
-      // Laptop
-      this._box(cx - 0.015, cy - 0.008, cx + 0.015, cy + 0.012, 0.04, '#27272a', 0.90);
-      this._box(cx - 0.015, cy - 0.010, cx + 0.015, cy - 0.004, 0.38, '#18181b', 0.92);
+      // Daun meja kayu hangat
+      this._box(cx - 0.038, cy - 0.025, cx + 0.038, cy + 0.025, 0.10, '#e3be8e', 0.76);
+      // 4 kaki meja
+      [[-0.033, -0.020], [0.033, -0.020], [-0.033, 0.020], [0.033, 0.020]].forEach(([dx, dy]) => {
+        this._box(cx + dx - 0.003, cy + dy - 0.003, cx + dx + 0.003, cy + dy + 0.003, 0.76, '#b88c5a', 0, { outline: false });
+      });
+      // Laptop + layar biru lembut
+      this._box(cx - 0.015, cy - 0.007, cx + 0.015, cy + 0.012, 0.04, '#334155', 0.86, { outline: false });
+      this._box(cx - 0.015, cy - 0.009, cx + 0.015, cy - 0.004, 0.36, '#1e293b', 0.88);
+      this._box(cx - 0.012, cy - 0.0035, cx + 0.012, cy - 0.003, 0.28, '#7dd3fc', 0.92, { cast: false, outline: false });
+      // Buku catatan putih kecil di meja
+      this._box(cx + 0.020, cy - 0.010, cx + 0.031, cy + 0.010, 0.03, '#ffffff', 0.86, { outline: false });
       // Kursi kantor
-      this._box(cx - 0.016, cy + 0.028, cx + 0.016, cy + 0.052, 0.1, '#27272a', 0.46);
-      this._box(cx - 0.015, cy + 0.046, cx + 0.015, cy + 0.054, 0.55, '#18181b', 0.52);
+      this._box(cx - 0.016, cy + 0.028, cx + 0.016, cy + 0.052, 0.09, '#27272a', 0.45);
+      this._box(cx - 0.015, cy + 0.047, cx + 0.015, cy + 0.054, 0.52, '#18181b', 0.50);
+      this._box(cx - 0.004, cy + 0.036, cx + 0.004, cy + 0.044, 0.45, '#52525b', 0, { outline: false });
+    }
+
+    _sofa(x1, y1, x2, y2, orient = 'h') {
+      const col = '#c85a48', cush = '#d86d5b';
+      this._box(x1, y1, x2, y2, 0.42, col, 0);
+      if (orient === 'h') {
+        this._box(x1, y2 - 0.016, x2, y2, 0.55, col, 0.42);
+        this._box(x1, y1, x1 + 0.012, y2, 0.32, col, 0.42);
+        this._box(x2 - 0.012, y1, x2, y2, 0.32, col, 0.42);
+        this._box(x1 + 0.014, y1 + 0.005, x2 - 0.014, y2 - 0.018, 0.14, cush, 0.42, { outline: false });
+      } else {
+        this._box(x1, y1, x1 + 0.016, y2, 0.55, col, 0.42);
+        this._box(x1, y1, x2, y1 + 0.014, 0.32, col, 0.42);
+        this._box(x1, y2 - 0.014, x2, y2, 0.32, col, 0.42);
+        this._box(x1 + 0.018, y1 + 0.016, x2 - 0.004, y2 - 0.016, 0.14, cush, 0.42, { outline: false });
+      }
     }
 
     _buildOffice() {
       const T = window.THREE;
-      // Lantai kayu utama + bingkai dasar
+      // Alas dasar putih-krem elegan + lantai papan kayu
+      this._box(0.04, 0.11, 0.985, 0.905, 0.45, '#e8dcc8', -0.45, { cast: false });
       const floor = new T.Mesh(
-        new T.BoxGeometry(WORLD_W * 0.92, 0.35, WORLD_D * 0.78),
-        new T.MeshLambertMaterial({ map: makeWoodTex() })
+        new T.PlaneGeometry(WORLD_W * 0.92, WORLD_D * 0.77),
+        new T.MeshLambertMaterial({ map: makeWoodFloorTex() })
       );
-      floor.position.set(toX(0.51), -0.175, toZ(0.515));
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.set(toX(0.51), 0.01, toZ(0.51));
+      floor.receiveShadow = true;
       this.scene.add(floor);
 
-      // Dinding luar (belakang, kiri, kanan)
-      this._box(0.05, 0.12, 0.97, 0.145, 2.7, '#d8b48a');
-      this._box(0.05, 0.12, 0.068, 0.90, 2.5, '#e8d2b5');
-      this._box(0.955, 0.12, 0.97, 0.55, 2.5, '#e8d2b5');
+      // Dinding luar bertekstur kayu hangat + krem
+      const woodWall = makeWoodWallTex();
+      this._box(0.05, 0.12, 0.28, 0.145, 2.7, '#ffffff', 0, { mat: { map: woodWall } });
+      this._box(0.28, 0.12, 0.70, 0.145, 2.7, '#f5ebe0', 0);
+      this._box(0.70, 0.12, 0.97, 0.145, 2.7, '#ffffff', 0, { mat: { map: woodWall } });
+      this._box(0.05, 0.12, 0.068, 0.90, 2.5, '#ede0d4', 0);
+      this._box(0.955, 0.12, 0.97, 0.56, 2.5, '#ede0d4', 0);
 
-      // Sekat kaca antar ruangan
-      this._glassWall(0.28, 0.14, 0.292, 0.46, 2.2); // Syuting | Kerja
-      this._glassWall(0.70, 0.14, 0.712, 0.46, 2.2); // Kerja | Diskusi
-      this._glassWall(0.71, 0.445, 0.86, 0.458, 2.0); // Depan Ruang Diskusi
-      this._glassWall(0.26, 0.54, 0.272, 0.89, 2.0); // Santai | Game
-      this._glassWall(0.455, 0.54, 0.467, 0.89, 2.0); // Game | Ngopi
-      this._glassWall(0.655, 0.54, 0.667, 0.89, 2.0); // Ngopi | Musala
-      this._glassWall(0.855, 0.54, 0.867, 0.89, 2.0); // Musala | Kolam
+      // Sekat kaca berbingkai hitam
+      this._glassWall(0.28, 0.14, 0.292, 0.46, 2.2);
+      this._glassWall(0.70, 0.14, 0.712, 0.46, 2.2);
+      this._glassWall(0.71, 0.445, 0.86, 0.458, 2.0);
+      this._glassWall(0.26, 0.54, 0.272, 0.89, 2.0);
+      this._glassWall(0.455, 0.54, 0.467, 0.89, 2.0);
+      this._glassWall(0.655, 0.54, 0.667, 0.89, 2.0);
+      this._glassWall(0.855, 0.54, 0.867, 0.89, 2.0);
 
-      // 1. Ruang Syuting: greenscreen, lampu studio, kamera, partisi hijau
-      this._box(0.072, 0.16, 0.17, 0.34, 2.1, '#22c55e');
-      this._box(0.075, 0.39, 0.205, 0.455, 0.85, '#7c9a67');
-      this._box(0.14, 0.19, 0.16, 0.22, 1.8, '#facc15');
-      this._box(0.21, 0.30, 0.23, 0.34, 1.15, '#1f2937');
+      // 1. RUANG SYUTING: Greenscreen, 2 softbox kuning, kamera tripod, partisi hijau
+      this._box(0.072, 0.16, 0.088, 0.36, 2.15, '#22c55e', 0);
+      this._box(0.072, 0.16, 0.17, 0.36, 0.04, '#22c55e', 0.01, { cast: false, outline: false });
+      this._box(0.075, 0.39, 0.205, 0.455, 0.85, '#7c9a67', 0);
+      // 2 Lampu studio kuning + tiang
+      [[0.145, 0.19], [0.245, 0.19]].forEach(([x, y]) => {
+        this._box(x - 0.004, y - 0.004, x + 0.004, y + 0.004, 1.55, '#27272a', 0, { outline: false });
+        this._box(x - 0.012, y - 0.012, x + 0.012, y + 0.012, 0.42, '#facc15', 1.48);
+      });
+      // Kamera di atas tripod
+      this._box(0.215, 0.315, 0.223, 0.325, 1.05, '#27272a', 0, { outline: false });
+      this._box(0.205, 0.30, 0.232, 0.34, 0.34, '#18181b', 1.02);
 
-      // 2. Ruang Kerja: 6 meja kayu + laptop + kursi
+      // 2. RUANG KERJA: 6 meja kayu + laptop + kursi
       [[0.39, 0.24], [0.50, 0.24], [0.60, 0.24], [0.38, 0.36], [0.49, 0.36], [0.59, 0.36]].forEach(([x, y]) => this._desk(x, y));
 
-      // 3. Ruang Diskusi: meja rapat + papan tulis
-      this._box(0.765, 0.28, 0.85, 0.345, 0.82, '#d4a373');
-      this._box(0.76, 0.145, 0.86, 0.158, 1.1, '#ffffff', 1.1);
+      // 3. RUANG DISKUSI: Meja rapat kayu + laptop + whiteboard bergambar
+      this._box(0.765, 0.275, 0.855, 0.35, 0.10, '#deb887', 0.74);
+      this._box(0.775, 0.285, 0.845, 0.34, 0.74, '#b88c5a', 0, { outline: false });
+      this._box(0.78, 0.295, 0.805, 0.325, 0.04, '#334155', 0.84, { outline: false });
+      this._box(0.82, 0.295, 0.845, 0.325, 0.04, '#334155', 0.84, { outline: false });
+      this._box(0.755, 0.146, 0.875, 0.162, 1.25, '#ffffff', 1.05, { mat: { map: makeWhiteboardTex() } });
 
-      // 4. Ruang Santai: sekat kayu TV, TV, 2 sofa merah bata, meja kopi
-      this._box(0.075, 0.54, 0.22, 0.56, 2.0, '#c89f72');
-      this._box(0.125, 0.57, 0.195, 0.64, 0.55, '#b58d5e');
-      this._box(0.132, 0.585, 0.188, 0.60, 0.85, '#18181b', 0.55);
-      this._box(0.072, 0.69, 0.115, 0.82, 0.72, '#c2594a');
-      this._box(0.105, 0.82, 0.195, 0.88, 0.72, '#c2594a');
-      this._box(0.135, 0.73, 0.195, 0.775, 0.42, '#deb887');
+      // 4. RUANG SANTAI: Sekat kayu TV, TV, 2 sofa merah bata, meja kopi + tanaman mini
+      this._box(0.072, 0.535, 0.225, 0.555, 2.05, '#ffffff', 0, { mat: { map: woodWall } });
+      this._box(0.12, 0.565, 0.198, 0.64, 0.52, '#c69362', 0);
+      this._box(0.128, 0.585, 0.19, 0.60, 0.85, '#18181b', 0.54);
+      this._box(0.132, 0.601, 0.186, 0.604, 0.74, '#334155', 0.59, { cast: false, outline: false });
+      this._sofa(0.070, 0.685, 0.118, 0.825, 'v');
+      this._sofa(0.105, 0.825, 0.20, 0.885, 'h');
+      this._box(0.135, 0.73, 0.195, 0.775, 0.40, '#e3be8e', 0);
+      this._plant(0.165, 0.752, 0.42);
 
-      // 5. Ruang Game: dinding neon gelap, 3 mesin arcade, 2 beanbag
-      this._box(0.33, 0.54, 0.452, 0.56, 2.1, '#2e2959');
-      this._box(0.345, 0.58, 0.385, 0.68, 1.65, '#38bdf8');
-      this._box(0.398, 0.58, 0.438, 0.68, 1.65, '#ec4899');
-      this._box(0.275, 0.69, 0.305, 0.80, 1.55, '#8b5cf6');
-      const bb1 = new T.Mesh(new T.SphereGeometry(0.55, 10, 8), new T.MeshLambertMaterial({ color: '#e17076' }));
-      bb1.scale.set(1, 0.65, 1); bb1.position.set(toX(0.35), 0.32, toZ(0.82)); this.scene.add(bb1);
-      const bb2 = new T.Mesh(new T.SphereGeometry(0.55, 10, 8), new T.MeshLambertMaterial({ color: '#3b8ea5' }));
-      bb2.scale.set(1, 0.65, 1); bb2.position.set(toX(0.42), 0.32, toZ(0.82)); this.scene.add(bb2);
-
-      // 6. Ruang Ngopi: bar kopi kayu, mesin espresso, kursi bar
-      this._box(0.52, 0.54, 0.65, 0.56, 2.0, '#7c5338');
-      this._box(0.53, 0.66, 0.645, 0.74, 0.95, '#c69362');
-      this._box(0.54, 0.58, 0.58, 0.64, 0.75, '#475569', 0.4);
-      this._box(0.47, 0.83, 0.535, 0.88, 0.65, '#a47148');
-
-      // 7. Musala: karpet hijau luas, mihrab krem-emas, 6 sajadah, 2 rak sandal
-      this._box(0.675, 0.66, 0.845, 0.875, 0.04, '#4d8b55', 0);
-      const mihrab = new T.Mesh(new T.BoxGeometry(2.3, 2.2, 0.45), new T.MeshLambertMaterial({ map: makeMihrabTex() }));
-      mihrab.position.set(toX(0.75), 1.1, toZ(0.58)); this.scene.add(mihrab);
-      [[0.71, 0.74], [0.755, 0.74], [0.80, 0.74], [0.71, 0.82], [0.755, 0.82], [0.80, 0.82]].forEach(([x, y]) => {
-        this._box(x - 0.016, y - 0.028, x + 0.016, y + 0.028, 0.02, '#99a868', 0.04);
+      // 5. RUANG GAME: Dinding neon, 3 mesin arcade bertekstur layar game, 2 beanbag, meja kecil
+      this._box(0.33, 0.535, 0.452, 0.555, 2.15, '#ffffff', 0, { mat: { map: makeNeonWallTex() } });
+      const arc1 = makeArcadeTex('#0ea5e9'), arc2 = makeArcadeTex('#ec4899'), arc3 = makeArcadeTex('#8b5cf6');
+      this._box(0.345, 0.575, 0.388, 0.68, 1.72, '#ffffff', 0, { mat: { map: arc1 } });
+      this._box(0.398, 0.575, 0.441, 0.68, 1.72, '#ffffff', 0, { mat: { map: arc2 } });
+      this._box(0.275, 0.685, 0.308, 0.80, 1.62, '#ffffff', 0, { mat: { map: arc3 } });
+      [[0.345, 0.82, '#e17076'], [0.425, 0.82, '#3b8ea5']].forEach(([x, y, col]) => {
+        const bb = new T.Mesh(new T.SphereGeometry(0.56, 12, 10), new T.MeshLambertMaterial({ color: col }));
+        bb.scale.set(1, 0.64, 1); bb.position.set(toX(x), 0.34, toZ(y)); bb.castShadow = true; this.scene.add(bb);
       });
-      this._box(0.80, 0.64, 0.84, 0.69, 0.65, '#c69362');
-      this._box(0.815, 0.82, 0.855, 0.88, 0.65, '#c69362');
+      this._box(0.372, 0.79, 0.398, 0.835, 0.40, '#e3be8e', 0);
 
-      // 8. Kolam Renang: air animasi + pelampung merah-putih
+      // 6. RUANG NGOPI: Dinding kopi + papan menu + mesin espresso + bar kayu + 3 kursi bar
+      this._box(0.52, 0.535, 0.65, 0.555, 2.1, '#ffffff', 0, { mat: { map: makeWoodWallTex('#8c5e3c', '#754c2e') } });
+      this._box(0.605, 0.556, 0.642, 0.564, 0.78, '#ffffff', 1.15, { mat: { map: makeMenuTex() }, outline: false });
+      this._box(0.525, 0.57, 0.645, 0.63, 0.82, '#b07d4f', 0);
+      this._box(0.535, 0.575, 0.575, 0.62, 0.52, '#475569', 0.82); // Mesin espresso
+      this._box(0.528, 0.685, 0.645, 0.745, 0.96, '#d4a373', 0); // Meja bar depan
+      // 3 Kursi bar bundar
+      [0.548, 0.585, 0.622].forEach(bx => {
+        const st = new T.Mesh(new T.CylinderGeometry(0.26, 0.22, 0.58, 10), new T.MeshLambertMaterial({ color: '#b5835a' }));
+        st.position.set(toX(bx), 0.29, toZ(0.768)); st.castShadow = true; this.scene.add(st);
+      });
+      this._box(0.47, 0.83, 0.535, 0.88, 0.68, '#a47148', 0);
+
+      // 7. MUSALA: Karpet hijau, mihrab krem-emas bertekstur, 6 sajadah bermotif, 2 rak sandal
+      this._box(0.672, 0.655, 0.848, 0.88, 0.04, '#4d8b55', 0.01, { cast: false });
+      const mihrab = new T.Mesh(new T.BoxGeometry(2.35, 2.25, 0.45), new T.MeshLambertMaterial({ map: makeMihrabTex() }));
+      mihrab.position.set(toX(0.75), 1.13, toZ(0.575)); mihrab.castShadow = true;
+      mihrab.add(new T.LineSegments(new T.EdgesGeometry(mihrab.geometry), this._outlineMat));
+      this.scene.add(mihrab);
+      const sajTex = makeSajadahTex();
+      [[0.708, 0.74], [0.755, 0.74], [0.802, 0.74], [0.708, 0.825], [0.755, 0.825], [0.802, 0.825]].forEach(([x, y]) => {
+        this._box(x - 0.017, y - 0.030, x + 0.017, y + 0.030, 0.02, '#ffffff', 0.05, { mat: { map: sajTex }, cast: false, outline: false });
+      });
+      this._box(0.798, 0.64, 0.842, 0.695, 0.66, '#c69362', 0);
+      this._box(0.812, 0.82, 0.852, 0.88, 0.66, '#c69362', 0);
+
+      // 8. KOLAM RENANG: Pinggiran keramik, air animasi, pelampung merah-putih, kursi jemur
+      this._box(0.885, 0.625, 0.99, 0.895, 0.08, '#e2e8f0', 0.01, { cast: false });
       this._waterTex = makeWaterTex();
-      const pool = new T.Mesh(new T.PlaneGeometry(WORLD_W * 0.095, WORLD_D * 0.25), new T.MeshLambertMaterial({ map: this._waterTex }));
-      pool.rotation.x = -Math.PI / 2; pool.position.set(toX(0.945), 0.03, toZ(0.765)); this.scene.add(pool);
-      this._buoy = new T.Mesh(new T.TorusGeometry(0.45, 0.16, 8, 16), new T.MeshLambertMaterial({ color: '#ef4444' }));
-      this._buoy.rotation.x = Math.PI / 2; this._buoy.position.set(toX(0.945), 0.14, toZ(0.72)); this.scene.add(this._buoy);
+      const pool = new T.Mesh(new T.PlaneGeometry(WORLD_W * 0.088, WORLD_D * 0.235), new T.MeshLambertMaterial({ map: this._waterTex }));
+      pool.rotation.x = -Math.PI / 2; pool.position.set(toX(0.942), 0.095, toZ(0.765)); this.scene.add(pool);
+      this._buoy = new T.Mesh(new T.TorusGeometry(0.45, 0.16, 10, 20), new T.MeshLambertMaterial({ color: '#ef4444' }));
+      this._buoy.rotation.x = Math.PI / 2; this._buoy.position.set(toX(0.942), 0.18, toZ(0.72)); this._buoy.castShadow = true; this.scene.add(this._buoy);
+      // Kursi jemur kayu di atas kolam
+      this._box(0.942, 0.45, 0.978, 0.56, 0.28, '#deb887', 0);
 
-      // Tanaman hias indoor
-      [[0.31, 0.42], [0.68, 0.42], [0.09, 0.59], [0.64, 0.85], [0.90, 0.46]].forEach(([x, y]) => this._plant(x, y));
+      // Tanaman hias indoor di sudut ruangan
+      [[0.31, 0.43], [0.68, 0.43], [0.09, 0.59], [0.64, 0.85], [0.90, 0.46], [0.31, 0.18], [0.67, 0.18]].forEach(([x, y]) => this._plant(x, y));
     }
 
     _initChars() {
@@ -524,14 +690,11 @@
         sprite.scale.set(1.9, 2.22, 1);
         this.scene.add(sprite);
 
-        // Cincin aktif di lantai saat bekerja
         const ring = new T.Mesh(
           new T.RingGeometry(0.55, 0.72, 20),
           new T.MeshBasicMaterial({ color: p.dot || '#16a34a', side: T.DoubleSide, transparent: true, opacity: 0.85 })
         );
-        ring.rotation.x = -Math.PI / 2;
-        ring.visible = false;
-        this.scene.add(ring);
+        ring.rotation.x = -Math.PI / 2; ring.visible = false; this.scene.add(ring);
 
         const spot = REST_SPOTS[(i * 2) % REST_SPOTS.length];
         this.a[id] = {
@@ -639,26 +802,24 @@
       const g = this.og, W = this._vw, H = this._vh;
       g.clearRect(0, 0, W, H);
 
-      // Label ruangan kecil di lantai
       g.font = 'bold 10px system-ui, sans-serif'; g.textAlign = 'center';
       ROOM_LABELS.forEach(r => {
         const p = this._project(toX(r.x), 0.1, toZ(r.y));
         if (!p.visible) return;
-        const tw = g.measureText(r.t).width + 10;
-        g.fillStyle = 'rgba(30,27,46,0.68)';
-        g.beginPath(); g.roundRect(p.x - tw / 2, p.y - 8, tw, 16, 7); g.fill();
+        const tw = g.measureText(r.t).width + 12;
+        g.fillStyle = 'rgba(30,27,46,0.74)';
+        g.beginPath(); g.roundRect(p.x - tw / 2, p.y - 8, tw, 16, 8); g.fill();
         g.fillStyle = '#fff'; g.fillText(r.t, p.x, p.y + 3.5);
       });
 
-      // Nama / balon chat tiap karyawan
       Object.values(this.a).forEach(a => {
-        const head = this._project(toX(a.x), 2.35, toZ(a.y));
+        const head = this._project(toX(a.x), 2.38, toZ(a.y));
         if (!head.visible) return;
         const showBubble = a.txt || a.busy || (a.praying && this.activePrayer);
         if (!showBubble) {
           g.font = 'bold 10px system-ui, sans-serif'; g.textAlign = 'center';
           const tw = g.measureText(a.n).width + 10;
-          g.fillStyle = 'rgba(255,255,255,0.88)';
+          g.fillStyle = 'rgba(255,255,255,0.9)';
           g.beginPath(); g.roundRect(head.x - tw / 2, head.y - 8, tw, 15, 6); g.fill();
           g.fillStyle = '#2b2540'; g.fillText(a.n, head.x, head.y + 2.5);
           return;
@@ -682,7 +843,6 @@
         if (line2) { g.fillStyle = '#475569'; g.font = '11px system-ui, sans-serif'; g.fillText(line2, bx + 9, by + 28); }
       });
 
-      // Badge Jam & Jadwal Sholat Realtime di pojok kiri atas
       if (this._clockLabel) {
         g.font = 'bold 11.5px system-ui, sans-serif';
         const tw = g.measureText(this._clockLabel).width + 18;
@@ -697,9 +857,8 @@
       this._updatePrayerSchedule(t);
       if (this.controls) this.controls.update();
 
-      // Animasi air kolam & pelampung
       if (this._waterTex) this._waterTex.offset.y = (t * 0.00018) % 1;
-      if (this._buoy) this._buoy.position.y = 0.14 + Math.sin(t * 0.003) * 0.04;
+      if (this._buoy) this._buoy.position.y = 0.18 + Math.sin(t * 0.003) * 0.04;
 
       const speed = this.walkSpeed;
       Object.values(this.a).forEach(a => {
