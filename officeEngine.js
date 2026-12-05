@@ -1,4 +1,4 @@
-/* officeEngine.js v6.3 - ALLZA STUDIO AI Full 3D (Tidur Pas di Atas Kasur + PS & PC Gaming Terlihat Jelas di Kafe Lt.2 + Lubang Tangga Lantai 1-2 + Zoom Full) */
+/* officeEngine.js v6.5 - ALLZA STUDIO AI Full 3D Characters + Animasi Merokok di Area Kafe (Asap 3D + Gerakan Tangan ke Mulut) */
 (() => {
   const GW = 64, GH = 36;
   const WORLD_W = 32, WORLD_D = 18;
@@ -178,11 +178,23 @@
     { x: 0.770, y: 0.840, floor: 2 }
   ];
 
-  // Titik bermain PS & Komputer Gaming di area Kafe Lantai 2
+  // Titik bermain PS & Komputer Gaming di area ruang kosong Kafe Lantai 2
   const F2_GAMING_SPOTS = [
-    { x: 0.605, y: 0.665, floor: 2, rig: 'ps' },
-    { x: 0.695, y: 0.665, floor: 2, rig: 'pc1' },
-    { x: 0.785, y: 0.665, floor: 2, rig: 'pc2' }
+    { x: 0.625, y: 0.725, floor: 2, rig: 'ps' },
+    { x: 0.715, y: 0.725, floor: 2, rig: 'pc1' },
+    { x: 0.805, y: 0.725, floor: 2, rig: 'pc2' }
+  ];
+
+  // Titik rebahan santai di atas karpet area Kafe Lt.2
+  const F2_REBAHAN_SPOTS = [
+    { x: 0.655, y: 0.830, floor: 2 },
+    { x: 0.765, y: 0.830, floor: 2 }
+  ];
+
+  // Titik merokok santai di area Kafe Lantai 2
+  const F2_SMOKE_SPOTS = [
+    { x: 0.610, y: 0.765, floor: 2 },
+    { x: 0.785, y: 0.765, floor: 2 }
   ];
 
   const F2_BED_SPOTS = [
@@ -215,19 +227,20 @@
   function buildChibiSpriteSheet(cfg) {
     const FW = 96, FH = 112;
     const cv = document.createElement('canvas');
-    cv.width = FW * 8; cv.height = FH;
+    cv.width = FW * 9; cv.height = FH;
     const g = cv.getContext('2d');
     const SK = '#f7cba4', SK_SH = '#e2ae82', OUT = '#1f1a2e';
 
-    for (let frame = 0; frame < 8; frame++) {
+    for (let frame = 0; frame < 9; frame++) {
       const isSwim = frame === 4 || frame === 5;
       const isDrink = frame === 5;
       const isSleep = frame === 6;
       const isPreach = frame === 7;
+      const isLounge = frame === 8;
       g.save();
       g.translate(frame * FW + FW / 2, FH - 14);
       const walkL = frame === 1 ? 1 : frame === 2 ? -1 : 0;
-      const bob = frame === 1 || frame === 2 ? -3 : frame === 3 ? -1 : (isSwim ? 8 : (isSleep ? 14 : 0));
+      const bob = frame === 1 || frame === 2 ? -3 : frame === 3 ? -1 : (isSwim ? 8 : (isSleep ? 14 : (isLounge ? 10 : 0)));
       const armWork = frame === 3 ? -7 : (isDrink ? -12 : (isPreach ? -14 : 0));
 
       if (!isSwim) {
@@ -367,6 +380,13 @@
         g.beginPath(); g.moveTo(16, -24); g.lineTo(16, -46); g.stroke();
         g.fillStyle = '#18181b';
         g.beginPath(); g.arc(16, -49, 4.5, 0, Math.PI * 2); g.fill();
+      }
+
+      if (isLounge) {
+        g.fillStyle = '#fef08a'; g.strokeStyle = OUT; g.lineWidth = 2.2;
+        g.beginPath(); g.roundRect(-22, -40, 18, 9, 4); g.fill(); g.stroke();
+        g.fillStyle = shadeHex(cfg.col, 8); g.strokeStyle = OUT; g.lineWidth = 2.4;
+        g.beginPath(); g.roundRect(-10, -28, 34, 16, 6); g.fill(); g.stroke();
       }
       g.restore();
     }
@@ -714,6 +734,44 @@
         syncAudioBtn();
         parent.appendChild(abtn);
         this._audioBtn = abtn;
+
+        this._nightOnlyLights = [];
+        this._nightOnlyBulbs = [];
+
+        const fsbtn = document.createElement('button');
+        fsbtn.type = 'button';
+        fsbtn.style.cssText = 'position:absolute;top:10px;right:252px;z-index:5;margin:0;padding:5px 10px;font-size:11.5px;font-weight:700;border:0;border-radius:12px;background:rgba(30,27,46,0.82);color:#fff;cursor:pointer;backdrop-filter:blur(4px)';
+        let isFullUi = false;
+        const applyFullUi = () => {
+          fsbtn.textContent = isFullUi ? '\u2716 Keluar Full' : '\u26F6 Fullscreen';
+          if (parent) {
+            if (isFullUi) {
+              parent.style.position = 'fixed';
+              parent.style.inset = '0';
+              parent.style.zIndex = '9990';
+              parent.style.width = '100vw';
+              parent.style.height = '100vh';
+              parent.style.aspectRatio = 'auto';
+              parent.style.borderRadius = '0';
+              document.body.style.overflow = 'hidden';
+            } else {
+              parent.style.position = 'relative';
+              parent.style.inset = '';
+              parent.style.zIndex = '';
+              parent.style.width = '100%';
+              parent.style.height = '';
+              parent.style.aspectRatio = '16/9';
+              parent.style.borderRadius = '14px';
+              document.body.style.overflow = '';
+            }
+            this._resize();
+          }
+        };
+        fsbtn.onclick = () => { isFullUi = !isFullUi; applyFullUi(); };
+        document.addEventListener('keydown', e => {
+          if (e.key === 'Escape' && isFullUi) { isFullUi = false; applyFullUi(); }
+        });
+        parent.appendChild(fsbtn);
 
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -1197,6 +1255,16 @@
       this._sofa(0.105, 0.825, 0.20, 0.885, 'h');
       this._box(0.135, 0.73, 0.195, 0.775, 0.40, '#e3be8e', 0);
       this._plant(0.165, 0.752, 0.42);
+      this._box(0.082, 0.845, 0.092, 0.855, 1.55, '#334155', 0, { outline: false });
+      const santaiShadeMat = new T.MeshLambertMaterial({ color: '#fde68a', emissive: new T.Color('#fbbf24'), emissiveIntensity: 0 });
+      const santaiShade = new T.Mesh(new T.ConeGeometry(0.34, 0.36, 10), santaiShadeMat);
+      santaiShade.position.set(toX(0.087), 1.62, toZ(0.850));
+      this.scene.add(santaiShade);
+      const santaiLight = new T.PointLight('#ffd27d', 0, 12, 1.4);
+      santaiLight.position.set(toX(0.115), 1.55, toZ(0.820));
+      this.scene.add(santaiLight);
+      this._nightOnlyLights.push(santaiLight);
+      this._nightOnlyBulbs.push(santaiShadeMat);
 
       // 5. RUANG GAME
       this._box(0.33, 0.545, 0.452, 0.565, 2.15, '#ffffff', 0, { mat: { map: makeNeonWallTex() } });
@@ -1339,11 +1407,33 @@
       addF2(0.545, 0.15, 0.558, 0.45, 2.85, '#d6b48a', 0);
       addF2(0.545, 0.55, 0.558, 0.88, 2.85, '#d6b48a', 0);
 
-      // Zona A: Ruang Dubbing
-      addF2(0.085, 0.17, 0.255, 0.19, 2.2, '#475569', 0);
+      // Zona A: Ruang Pemisah antara Dubbing & Rekaman + Lampu Terang Malam
+      addF2(0.252, 0.15, 0.264, 0.34, 2.95, '#d6b48a', 0);
+      addF2(0.252, 0.41, 0.264, 0.44, 2.95, '#d6b48a', 0);
+      addF2(0.252, 0.34, 0.264, 0.41, 0.45, '#d6b48a', 2.50);
+
+      // Area Dubbing & Area Rekaman
+      addF2(0.085, 0.17, 0.240, 0.19, 2.3, '#475569', 0);
       addF2(0.145, 0.22, 0.225, 0.27, 0.10, '#e3be8e', 0.76);
       addF2(0.180, 0.23, 0.190, 0.25, 0.38, '#18181b', 0.86, { outline: false });
       addF2(0.155, 0.20, 0.215, 0.215, 0.42, '#0f172a', 0.92);
+
+      // Lampu hangat di area Dubbing & Rekaman (menyala malam/sore, padam saat siang)
+      const dubLampMat = new T.MeshLambertMaterial({ color: '#fde68a', emissive: new T.Color('#fbbf24'), emissiveIntensity: 0 });
+      addF2(0.14, 0.25, 0.21, 0.31, 0.12, '#fde68a', 2.75, { mat: dubLampMat, outline: false });
+      const dubLight = new T.PointLight('#ffe09e', 0, 14, 1.3);
+      dubLight.position.set(toX(0.175), FLOOR2_Y + 2.55, toZ(0.28));
+      this._f2Group.add(dubLight);
+      this._nightOnlyLights.push(dubLight);
+      this._nightOnlyBulbs.push(dubLampMat);
+
+      const recLampMat = new T.MeshLambertMaterial({ color: '#fde68a', emissive: new T.Color('#fbbf24'), emissiveIntensity: 0 });
+      addF2(0.32, 0.17, 0.38, 0.21, 0.12, '#fde68a', 2.75, { mat: recLampMat, outline: false });
+      const recLight = new T.PointLight('#ffe09e', 0, 14, 1.3);
+      recLight.position.set(toX(0.35), FLOOR2_Y + 2.55, toZ(0.22));
+      this._f2Group.add(recLight);
+      this._nightOnlyLights.push(recLight);
+      this._nightOnlyBulbs.push(recLampMat);
 
       // Zona B: Meja Naskah Narasi & Generate Video AI
       addF2(0.325, 0.20, 0.405, 0.26, 0.10, '#e3be8e', 0.76);
@@ -1351,37 +1441,34 @@
       addF2(0.425, 0.20, 0.505, 0.26, 0.10, '#e3be8e', 0.76);
       addF2(0.450, 0.21, 0.480, 0.24, 0.34, '#38bdf8', 0.86);
 
-      // Zona C: Kafe Luas Lantai 2 + Area Main PS & Komputer Gaming
-      addF2(0.585, 0.57, 0.835, 0.62, 0.95, '#9c6644', 0);
-      addF2(0.605, 0.575, 0.655, 0.615, 0.48, '#475569', 0.95);
+      // Zona C: Kafe Luas Lantai 2 + PS & PC Gaming di Ruang Kosong + Karpet Rebahan
+      addF2(0.585, 0.57, 0.835, 0.615, 0.95, '#9c6644', 0);
+      addF2(0.605, 0.575, 0.655, 0.610, 0.48, '#475569', 0.95);
       addF2(0.745, 0.575, 0.780, 0.590, 0.72, '#ffffff', 1.15, { mat: { map: makeMenuTex() }, outline: false });
-      [[0.63, 0.72], [0.71, 0.72], [0.79, 0.72], [0.67, 0.81], [0.77, 0.81]].forEach(([cx, cy]) => {
-        addF2(cx - 0.022, cy - 0.022, cx + 0.022, cy + 0.022, 0.08, '#deb887', 0.72);
-        addF2(cx - 0.004, cy - 0.004, cx + 0.004, cy + 0.004, 0.72, '#7c5338', 0, { outline: false });
-      });
 
-      // Tempat Main PS (Rak TV besar + konsol PS + layar TV menyala + kursi gaming)
-      addF2(0.578, 0.622, 0.635, 0.652, 0.52, '#1e293b', 0);
-      addF2(0.585, 0.630, 0.628, 0.640, 0.72, '#0f172a', 0.52);
-      const psScreen = addF2(0.589, 0.632, 0.624, 0.637, 0.58, '#38bdf8', 0.59, {
-        cast: false, outline: false, mat: { emissive: new T.Color('#38bdf8'), emissiveIntensity: 0.45 }
+      // Karpet empuk untuk rebahan santai di area bawah Kafe Lt.2
+      addF2(0.600, 0.790, 0.825, 0.875, 0.04, '#b45309', 0.03, { cast: false });
+      addF2(0.608, 0.798, 0.817, 0.867, 0.02, '#fbbf24', 0.07, { cast: false, outline: false });
+
+      // PS & Komputer Gaming di ruang kosong Kafe Lt.2
+      addF2(0.600, 0.655, 0.650, 0.680, 0.50, '#1e293b', 0.03);
+      addF2(0.608, 0.662, 0.642, 0.670, 0.68, '#0f172a', 0.53);
+      const psScreen = addF2(0.612, 0.664, 0.638, 0.668, 0.54, '#38bdf8', 0.60, {
+        cast: false, outline: false, mat: { emissive: new T.Color('#38bdf8'), emissiveIntensity: 0 }
       });
       this._gamingScreens.push({ rig: 'ps', mat: psScreen.material, color: '#38bdf8' });
-      addF2(0.592, 0.658, 0.620, 0.686, 0.48, '#2563eb', 0);
+      addF2(0.612, 0.695, 0.638, 0.718, 0.46, '#2563eb', 0.03);
 
-      // Komputer Gaming 1 & 2 (Meja gaming lebar + tower RGB + monitor besar menyala)
-      [[0.695, 'pc1', '#c084fc'], [0.785, 'pc2', '#4ade80']].forEach(([gx, rigId, ledCol]) => {
-        addF2(gx - 0.036, 0.620, gx + 0.036, 0.654, 0.10, '#1e293b', 0.74);
-        addF2(gx - 0.032, 0.624, gx + 0.032, 0.650, 0.74, '#334155', 0, { outline: false });
-        // Tower PC RGB
-        addF2(gx + 0.038, 0.622, gx + 0.052, 0.648, 0.62, ledCol, 0.84);
-        // Monitor gaming besar
-        addF2(gx - 0.024, 0.626, gx + 0.024, 0.633, 0.62, '#090d16', 0.84);
-        const scr = addF2(gx - 0.020, 0.628, gx + 0.020, 0.631, 0.50, ledCol, 0.90, {
-          cast: false, outline: false, mat: { emissive: new T.Color(ledCol), emissiveIntensity: 0.45 }
+      [[0.715, 'pc1', '#c084fc'], [0.805, 'pc2', '#4ade80']].forEach(([gx, rigId, ledCol]) => {
+        addF2(gx - 0.034, 0.655, gx + 0.034, 0.685, 0.10, '#1e293b', 0.77);
+        addF2(gx - 0.030, 0.659, gx + 0.030, 0.681, 0.74, '#334155', 0.03, { outline: false });
+        addF2(gx + 0.036, 0.657, gx + 0.048, 0.681, 0.58, ledCol, 0.87);
+        addF2(gx - 0.022, 0.661, gx + 0.022, 0.667, 0.56, '#090d16', 0.87);
+        const scr = addF2(gx - 0.018, 0.663, gx + 0.018, 0.665, 0.44, ledCol, 0.93, {
+          cast: false, outline: false, mat: { emissive: new T.Color(ledCol), emissiveIntensity: 0 }
         });
         this._gamingScreens.push({ rig: rigId, mat: scr.material, color: ledCol });
-        addF2(gx - 0.016, 0.658, gx + 0.016, 0.686, 0.50, '#1e1b2e', 0);
+        addF2(gx - 0.015, 0.695, gx + 0.015, 0.718, 0.48, '#1e1b2e', 0.03);
       });
 
       // Zona D: Area Tempat Tidur Malam (8 ranjang)
@@ -1444,16 +1531,165 @@
       this.scene.add(this._exteriorGroup);
     }
 
+    _createChar3D(p) {
+      const T = window.THREE;
+      const root = new T.Group();
+      const bodyPivot = new T.Group();
+      root.add(bodyPivot);
+
+      const skinCol = '#f7cba4';
+      const shirtCol = p.col || '#2f6fed';
+      const hairCol = p.hr || '#1e1e26';
+
+      const skinMat = new T.MeshLambertMaterial({ color: skinCol });
+      const shirtMat = new T.MeshLambertMaterial({ color: shirtCol });
+      const pantsMat = new T.MeshLambertMaterial({ color: '#2d3748' });
+      const shoeMat = new T.MeshLambertMaterial({ color: '#18181b' });
+      const hairMat = new T.MeshLambertMaterial({ color: hairCol });
+
+      // Badan (torso 3D)
+      const torsoGeo = new T.BoxGeometry(0.66, 0.72, 0.42);
+      const torso = new T.Mesh(torsoGeo, shirtMat);
+      torso.position.y = 0.86;
+      torso.castShadow = true;
+      torso.add(new T.LineSegments(new T.EdgesGeometry(torsoGeo), this._outlineMat));
+      bodyPivot.add(torso);
+
+      // Aksesori baju (dasi / tas)
+      if (p.acc === 'tie') {
+        const tie = new T.Mesh(new T.BoxGeometry(0.11, 0.42, 0.06), new T.MeshLambertMaterial({ color: '#e11d48' }));
+        tie.position.set(0, 0.88, 0.22);
+        bodyPivot.add(tie);
+      } else if (p.acc === 'bag') {
+        const bag = new T.Mesh(new T.BoxGeometry(0.24, 0.26, 0.14), new T.MeshLambertMaterial({ color: '#92400e' }));
+        bag.position.set(0.42, 0.78, 0.04);
+        bodyPivot.add(bag);
+      }
+
+      // Kepala 3D
+      const headGroup = new T.Group();
+      headGroup.position.y = 1.56;
+      bodyPivot.add(headGroup);
+
+      const headGeo = new T.SphereGeometry(0.42, 14, 12);
+      const head = new T.Mesh(headGeo, p.hj ? shirtMat : skinMat);
+      head.scale.set(1.04, 1.0, 0.96);
+      head.castShadow = true;
+      head.add(new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(0.76, 0.76, 0.72)), this._outlineMat));
+      headGroup.add(head);
+
+      if (p.hj) {
+        const face = new T.Mesh(new T.SphereGeometry(0.32, 12, 10), skinMat);
+        face.scale.set(0.95, 1.02, 0.65);
+        face.position.set(0, -0.02, 0.22);
+        headGroup.add(face);
+      } else {
+        const hairCap = new T.Mesh(new T.SphereGeometry(0.44, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
+        hairCap.position.y = 0.03;
+        headGroup.add(hairCap);
+      }
+
+      // Mata 3D kecil di depan wajah
+      const eyeMat = new T.MeshBasicMaterial({ color: '#18181b' });
+      [-0.14, 0.14].forEach(ex => {
+        const eye = new T.Mesh(new T.SphereGeometry(0.055, 8, 8), eyeMat);
+        eye.position.set(ex, 0.02, 0.38);
+        headGroup.add(eye);
+      });
+
+      // Aksesori kepala (kacamata, topi, beret, headset)
+      if (p.acc === 'glasses') {
+        const gMat = new T.MeshBasicMaterial({ color: '#1e1b2e' });
+        [-0.14, 0.14].forEach(gx => {
+          const rim = new T.Mesh(new T.BoxGeometry(0.18, 0.14, 0.05), gMat);
+          rim.position.set(gx, 0.03, 0.40);
+          headGroup.add(rim);
+        });
+      } else if (p.acc === 'cap') {
+        const cap = new T.Mesh(new T.BoxGeometry(0.68, 0.12, 0.52), new T.MeshLambertMaterial({ color: '#ffffff' }));
+        cap.position.set(0, 0.34, 0.08);
+        headGroup.add(cap);
+      } else if (p.acc === 'beret') {
+        const beret = new T.Mesh(new T.CylinderGeometry(0.46, 0.48, 0.16, 12), new T.MeshLambertMaterial({ color: '#3b0764' }));
+        beret.position.set(-0.04, 0.40, 0); beret.rotation.z = -0.14;
+        headGroup.add(beret);
+      } else if (p.acc === 'headset') {
+        const hsMat = new T.MeshLambertMaterial({ color: '#27272a' });
+        [-0.44, 0.44].forEach(hx => {
+          const cup = new T.Mesh(new T.BoxGeometry(0.10, 0.28, 0.22), hsMat);
+          cup.position.set(hx, 0.02, 0);
+          headGroup.add(cup);
+        });
+      }
+
+      // Kaki kiri & kanan (pivot di pinggul y=0.50)
+      const makeLeg = side => {
+        const piv = new T.Group();
+        piv.position.set(side * 0.18, 0.50, 0);
+        const leg = new T.Mesh(new T.BoxGeometry(0.22, 0.34, 0.24), pantsMat);
+        leg.position.y = -0.17; leg.castShadow = true; piv.add(leg);
+        const shoe = new T.Mesh(new T.BoxGeometry(0.24, 0.15, 0.32), shoeMat);
+        shoe.position.set(0, -0.42, 0.04); shoe.castShadow = true; piv.add(shoe);
+        bodyPivot.add(piv);
+        return piv;
+      };
+      const legL = makeLeg(-1);
+      const legR = makeLeg(1);
+
+      // Lengan kiri & kanan (pivot di bahu y=1.16)
+      const makeArm = side => {
+        const piv = new T.Group();
+        piv.position.set(side * 0.44, 1.16, 0);
+        const arm = new T.Mesh(new T.BoxGeometry(0.20, 0.44, 0.20), shirtMat);
+        arm.position.y = -0.20; arm.castShadow = true; piv.add(arm);
+        const hand = new T.Mesh(new T.SphereGeometry(0.11, 8, 8), skinMat);
+        hand.position.y = -0.44; piv.add(hand);
+        bodyPivot.add(piv);
+        return piv;
+      };
+      const armL = makeArm(-1);
+      const armR = makeArm(1);
+
+      // Ban renang 3D saat berenang
+      const swimRing = new T.Mesh(
+        new T.TorusGeometry(0.56, 0.15, 8, 18),
+        new T.MeshLambertMaterial({ color: '#fb7185' })
+      );
+      swimRing.rotation.x = Math.PI / 2;
+      swimRing.position.y = 0.52;
+      swimRing.visible = false;
+      bodyPivot.add(swimRing);
+
+      // Batang rokok + kepulan asap 3D saat merokok di area kafe
+      const cigGroup = new T.Group();
+      cigGroup.position.set(0, -0.44, 0.06);
+      const cigStick = new T.Mesh(new T.CylinderGeometry(0.025, 0.025, 0.22, 6), new T.MeshBasicMaterial({ color: '#ffffff' }));
+      cigStick.rotation.x = Math.PI / 2;
+      cigStick.position.z = 0.11;
+      cigGroup.add(cigStick);
+      const cigTip = new T.Mesh(new T.SphereGeometry(0.032, 6, 6), new T.MeshBasicMaterial({ color: '#ff5722' }));
+      cigTip.position.z = 0.22;
+      cigGroup.add(cigTip);
+      cigGroup.visible = false;
+      armR.add(cigGroup);
+
+      const smokePuffs = [];
+      const smokeMat = new T.MeshBasicMaterial({ color: '#e2e8f0', transparent: true, opacity: 0.48 });
+      for (let s = 0; s < 4; s++) {
+        const pf = new T.Mesh(new T.SphereGeometry(0.12 + s * 0.04, 8, 8), smokeMat.clone());
+        pf.visible = false;
+        this.scene.add(pf);
+        smokePuffs.push(pf);
+      }
+
+      return { root, bodyPivot, headGroup, legL, legR, armL, armR, swimRing, cigGroup, smokePuffs };
+    }
+
     _initChars() {
       const T = window.THREE;
       Object.entries(CAST).forEach(([id, p], i) => {
-        const sheet = buildChibiSpriteSheet(p);
-        const tex = new T.CanvasTexture(sheet);
-        tex.repeat.set(1 / 8, 1);
-        const mat = new T.SpriteMaterial({ map: tex, transparent: true });
-        const sprite = new T.Sprite(mat);
-        sprite.scale.set(1.9, 2.22, 1);
-        this.scene.add(sprite);
+        const mesh3d = this._createChar3D(p);
+        this.scene.add(mesh3d.root);
 
         const ring = new T.Mesh(
           new T.RingGeometry(0.55, 0.72, 20),
@@ -1465,9 +1701,9 @@
         this.a[id] = {
           ...p, id, idx: i,
           x: spot.x, y: spot.y,
-          floor: 1, path: [], busy: 0, praying: 0, swimming: 0, sleeping: 0, preaching: 0, gamingRig: null, pendingSwim: null, pendingRig: null, txt: '',
+          floor: 1, path: [], busy: 0, praying: 0, swimming: 0, sleeping: 0, preaching: 0, lounging: 0, smoking: 0, gamingRig: null, pendingSwim: null, pendingRig: null, txt: '',
           wait: 90 + i * 55, facing: 1,
-          sprite, tex, ring
+          mesh3d, ring
         };
       });
     }
@@ -1565,7 +1801,7 @@
       if (curName) {
         Object.values(this.a).forEach(a => {
           if (!a.busy && !a.praying) {
-            a.praying = 1; a.swimming = 0; a.sleeping = 0; a.gamingRig = null; a.pendingSwim = null; a.pendingRig = null;
+            a.praying = 1; a.swimming = 0; a.sleeping = 0; a.lounging = 0; a.smoking = 0; a.gamingRig = null; a.pendingSwim = null; a.pendingRig = null;
             if (isShubuh && a.id === this._shubuhPreacher) {
               a.preaching = 1;
               a.path = this._planMove(a, 0.702, 0.615, 1);
@@ -1595,7 +1831,7 @@
       if (sleepWindow) {
         Object.values(this.a).forEach(a => {
           if (!a.busy && !a.praying && !a.sleeping) {
-            a.sleeping = 1; a.swimming = 0; a.gamingRig = null; a.pendingSwim = null; a.pendingRig = null;
+            a.sleeping = 1; a.swimming = 0; a.lounging = 0; a.smoking = 0; a.gamingRig = null; a.pendingSwim = null; a.pendingRig = null;
             const bed = F2_BED_SPOTS[a.idx % F2_BED_SPOTS.length];
             a.path = this._planMove(a, bed.x, bed.y, 2);
           }
@@ -1657,7 +1893,7 @@
 
     work(id, t) {
       const a = this.a[id]; if (!a) return;
-      a.busy = 1; a.praying = 0; a.swimming = 0; a.sleeping = 0; a.preaching = 0; a.gamingRig = null; a.pendingSwim = null; a.pendingRig = null; a.txt = t || '';
+      a.busy = 1; a.praying = 0; a.swimming = 0; a.sleeping = 0; a.lounging = 0; a.smoking = 0; a.smoking = 0; a.lounging = 0; a.preaching = 0; a.gamingRig = null; a.pendingSwim = null; a.pendingRig = null; a.txt = t || '';
       const f2Spot = F2_WORK_SPOTS[id];
       if (f2Spot && Math.random() < 0.55) {
         a.path = this._planMove(a, f2Spot.x, f2Spot.y, 2);
@@ -1712,7 +1948,7 @@
           const baseY = (a.floor === 2 ? FLOOR2_Y : 0) + 2.38;
           const head = this._project(toX(a.x), baseY, toZ(a.y));
           if (!head.visible) return;
-          const showBubble = a.txt || a.busy || (a.praying && this.activePrayer) || a.swimming || a.sleeping || a.gamingRig;
+          const showBubble = a.txt || a.busy || (a.praying && this.activePrayer) || a.swimming || a.sleeping || a.gamingRig || a.lounging || a.smoking;
           if (!showBubble) {
             g.font = 'bold 10px system-ui, sans-serif'; g.textAlign = 'center';
             const tw = g.measureText(a.n).width + 10;
@@ -1735,6 +1971,10 @@
             } else if (a.gamingRig) {
               const gLabel = a.gamingRig === 'ps' ? 'Main PS di Kafe \u{1F3AE}' : 'Main PC Gaming di Kafe \u{1F5A5}\uFE0F';
               line2 = a.path.length ? 'Menuju area gaming Lt.2' : gLabel;
+            } else if (a.lounging) {
+              line2 = a.path.length ? 'Menuju karpet Kafe Lt.2' : 'Rebahan santai di karpet \u{1F6CB}\uFE0F';
+            } else if (a.smoking) {
+              line2 = a.path.length ? 'Ke area merokok Kafe Lt.2' : 'Merokok santai di kafe \u{1F6AC}';
             } else if (a.sleeping) {
               line2 = a.path.length ? 'Menuju kamar tidur Lt.2' : 'Tidur lelap (22:00) \u{1F634}';
             }
@@ -1817,6 +2057,16 @@
           sm.emissiveIntensity += (glow * 0.95 - sm.emissiveIntensity) * k;
         }
       }
+
+      const isDayBright = (phase === 'day' || phase === 'morning');
+      const targetNightLamp = isDayBright ? 0 : (th.night > 0.5 ? 1.35 : 0.75);
+      this._nightOnlyLights.forEach(l => {
+        l.intensity += (targetNightLamp - l.intensity) * k;
+      });
+      this._nightOnlyBulbs.forEach(m => {
+        const targetEm = isDayBright ? 0 : (th.night > 0.5 ? 0.85 : 0.45);
+        m.emissiveIntensity += (targetEm - m.emissiveIntensity) * k;
+      });
     }
 
     _tick(t) {
@@ -1869,17 +2119,14 @@
               const spot = REST_SPOTS[(Math.random() * REST_SPOTS.length) | 0];
               a.path = [{ x: POOL_ENTRY.x, y: POOL_ENTRY.y, floor: 1 }, ...this._planMove({ x: POOL_ENTRY.x, y: POOL_ENTRY.y, floor: 1 }, spot.x, spot.y, 1)];
               a.wait = 280 + Math.random() * 420;
-            } else if (swimmersCount < 3 && Math.random() < 0.25) {
-              const sw = SWIM_SPOTS[(Math.random() * SWIM_SPOTS.length) | 0];
-              a.pendingSwim = sw;
-              a.path = this._planMove(a, POOL_ENTRY.x, POOL_ENTRY.y, 1);
-            } else if (!a.gamingRig && Math.random() < 0.28) {
+            } else if (!a.gamingRig && Math.random() < 0.26) {
               const busyRigs = new Set(chars.map(c => c.gamingRig || (c.pendingRig && c.pendingRig.rig)).filter(Boolean));
               const freeRigs = F2_GAMING_SPOTS.filter(g => !busyRigs.has(g.rig));
               if (freeRigs.length) {
                 const pickG = freeRigs[(Math.random() * freeRigs.length) | 0];
                 a.pendingRig = pickG;
                 a.gamingRig = pickG.rig;
+                a.lounging = 0; a.smoking = 0;
                 a.path = this._planMove(a, pickG.x, pickG.y, 2);
                 a.wait = 450 + Math.random() * 450;
               } else {
@@ -1887,51 +2134,117 @@
                 a.path = this._planMove(a, cSpot.x, cSpot.y, 2);
                 a.wait = 300 + Math.random() * 400;
               }
+            } else if (Math.random() < 0.22) {
+              a.gamingRig = null; a.pendingRig = null; a.lounging = 0; a.smoking = 1;
+              const sSpot = F2_SMOKE_SPOTS[(Math.random() * F2_SMOKE_SPOTS.length) | 0];
+              a.path = this._planMove(a, sSpot.x, sSpot.y, 2);
+              a.wait = 420 + Math.random() * 420;
+            } else if (Math.random() < 0.22) {
+              a.gamingRig = null; a.pendingRig = null; a.lounging = 1; a.smoking = 0;
+              const rSpot = F2_REBAHAN_SPOTS[(Math.random() * F2_REBAHAN_SPOTS.length) | 0];
+              a.path = this._planMove(a, rSpot.x, rSpot.y, 2);
+              a.wait = 420 + Math.random() * 420;
             } else if (Math.random() < 0.35) {
-              a.gamingRig = null; a.pendingRig = null;
+              a.gamingRig = null; a.pendingRig = null; a.lounging = 0; a.smoking = 0;
               const cSpot = F2_CAFE_SPOTS[(Math.random() * F2_CAFE_SPOTS.length) | 0];
               a.path = this._planMove(a, cSpot.x, cSpot.y, 2);
               a.wait = 300 + Math.random() * 400;
             } else {
-              a.gamingRig = null; a.pendingRig = null;
-              const spot = REST_SPOTS[(Math.random() * REST_SPOTS.length) | 0];
-              a.path = this._planMove(a, spot.x, spot.y, 1);
-              a.wait = 280 + Math.random() * 420;
+              a.gamingRig = null; a.pendingRig = null; a.lounging = 0; a.smoking = 0;
+              if (swimmersCount < 3 && Math.random() < 0.25) {
+                const sw = SWIM_SPOTS[(Math.random() * SWIM_SPOTS.length) | 0];
+                a.pendingSwim = sw;
+                a.path = this._planMove(a, POOL_ENTRY.x, POOL_ENTRY.y, 1);
+              } else {
+                const spot = REST_SPOTS[(Math.random() * REST_SPOTS.length) | 0];
+                a.path = this._planMove(a, spot.x, spot.y, 1);
+                a.wait = 280 + Math.random() * 420;
+              }
             }
           }
         }
 
         const moving = a.path.length > 0;
         const floorBase = (a.floor === 2 ? FLOOR2_Y : 0);
-        let frame = 0;
-        let yPos = floorBase + 1.12;
+        const wx = toX(a.x), wz = toZ(a.y);
+        const m3 = a.mesh3d;
+        const onCurFloor = (a.floor || 1) === this._viewFloor;
+
+        m3.root.visible = onCurFloor;
+        m3.root.position.set(wx, floorBase, wz);
+
+        m3.bodyPivot.rotation.set(0, 0, 0);
+        m3.bodyPivot.position.set(0, 0, 0);
+        m3.headGroup.rotation.set(0, 0, 0);
+        m3.legL.rotation.set(0, 0, 0);
+        m3.legR.rotation.set(0, 0, 0);
+        m3.armL.rotation.set(0, 0, 0);
+        m3.armR.rotation.set(0, 0, 0);
+        m3.swimRing.visible = false;
+        m3.cigGroup.visible = false;
+
         if (a.swimming && !moving) {
           const drinkPhase = Math.sin(t * 0.0011 + a.idx * 2.1) > 0.25;
           a._drinking = drinkPhase;
-          frame = drinkPhase ? 5 : 4;
-          yPos = floorBase + 0.78 + Math.sin(t * 0.004 + a.idx) * 0.06;
+          m3.swimRing.visible = true;
+          m3.bodyPivot.position.y = -0.35 + Math.sin(t * 0.004 + a.idx) * 0.06;
+          m3.armL.rotation.x = -0.8 + Math.sin(t * 0.006 + a.idx) * 0.35;
+          m3.armR.rotation.x = drinkPhase ? -2.2 : (-0.8 - Math.sin(t * 0.006 + a.idx) * 0.35);
         } else if (a.sleeping && !moving) {
-          frame = 6;
-          // Permukaan kasur di Lt.2 ada di FLOOR2_Y + 0.52; atur tinggi sprite agar pas berbaring di atas kasur
-          yPos = floorBase + 1.38 + Math.sin(t * 0.0022 + a.idx) * 0.018;
+          m3.bodyPivot.rotation.x = -Math.PI / 2;
+          m3.bodyPivot.position.set(0, 0.54, 0.35 + Math.sin(t * 0.0022 + a.idx) * 0.015);
+        } else if (a.lounging && !moving) {
+          m3.bodyPivot.rotation.x = -Math.PI / 2.25;
+          m3.bodyPivot.position.set(0, 0.32, 0.22 + Math.sin(t * 0.0025 + a.idx) * 0.015);
+        } else if (a.smoking && !moving) {
+          m3.cigGroup.visible = true;
+          m3.root.rotation.y = 0.25;
+          const puffWave = (Math.sin(t * 0.0024 + a.idx * 1.7) + 1) * 0.5;
+          m3.armR.rotation.x = -0.35 - puffWave * 1.45;
+          m3.armR.rotation.z = -0.15 - puffWave * 0.35;
+          m3.headGroup.rotation.x = puffWave * 0.14;
         } else if (a.preaching && !moving) {
-          frame = ((t / 320) | 0) % 2 ? 7 : 3;
-          yPos = floorBase + 1.12;
+          m3.armR.rotation.x = -1.35 + Math.sin(t * 0.005) * 0.25;
+          m3.headGroup.rotation.y = Math.sin(t * 0.003) * 0.18;
         } else if (moving) {
-          frame = ((t / 210) | 0) % 2 ? 1 : 2;
+          const step = Math.sin(t * 0.014 + a.idx);
+          m3.legL.rotation.x = step * 0.65;
+          m3.legR.rotation.x = -step * 0.65;
+          m3.armL.rotation.x = -step * 0.55;
+          m3.armR.rotation.x = step * 0.55;
+          m3.bodyPivot.position.y = Math.abs(step) * 0.07;
+          m3.root.rotation.y = a.facing < 0 ? -Math.PI / 2 : Math.PI / 2;
         } else if (a.busy) {
-          frame = ((t / 280) | 0) % 2 ? 3 : 0;
+          const workSwing = Math.sin(t * 0.011 + a.idx);
+          m3.armL.rotation.x = -0.85 + workSwing * 0.22;
+          m3.armR.rotation.x = -0.85 - workSwing * 0.22;
+          m3.bodyPivot.rotation.x = 0.14;
+        } else {
+          m3.bodyPivot.position.y = Math.sin(t * 0.003 + a.idx) * 0.025;
         }
 
-        a.tex.offset.x = frame / 8;
-        a.sprite.position.set(toX(a.x), yPos, toZ(a.y));
-        const onCurFloor = (a.floor || 1) === this._viewFloor;
-        a.sprite.visible = onCurFloor;
+        // Update kepulan asap 3D saat merokok di kafe
+        m3.smokePuffs.forEach((pf, k) => {
+          const activeSmoke = a.smoking && !moving && onCurFloor;
+          pf.visible = activeSmoke;
+          if (activeSmoke) {
+            const prog = ((t * 0.00055 + k * 0.25 + a.idx * 0.17) % 1);
+            pf.position.set(
+              wx + 0.32 + Math.sin(t * 0.003 + k) * 0.18,
+              floorBase + 1.62 + prog * 1.25,
+              wz + 0.35 + prog * 0.28
+            );
+            const sc = 0.5 + prog * 1.4;
+            pf.scale.set(sc, sc, sc);
+            pf.material.opacity = (1 - prog) * 0.45;
+          }
+        });
+
         a.ring.visible = !!(a.busy && onCurFloor);
         if (a.busy && onCurFloor) {
           const s = 1 + Math.sin(t / 220) * 0.08;
           a.ring.scale.set(s, s, 1);
-          a.ring.position.set(toX(a.x), floorBase + 0.05, toZ(a.y));
+          a.ring.position.set(wx, floorBase + 0.05, wz);
         }
       });
 
