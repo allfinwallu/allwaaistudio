@@ -1,4 +1,4 @@
-/* officeEngine.js v6.5 - ALLZA STUDIO AI Full 3D Characters + Animasi Merokok di Area Kafe (Asap 3D + Gerakan Tangan ke Mulut) */
+/* officeEngine.js v6.6 - ALLZA STUDIO AI Full 3D Blocky Head (Gaya Roblox) + Posisi Tidur Rapi di Kasur + Fullscreen UI & Panel */
 (() => {
   const GW = 64, GH = 36;
   const WORLD_W = 32, WORLD_D = 18;
@@ -740,29 +740,58 @@
 
         const fsbtn = document.createElement('button');
         fsbtn.type = 'button';
-        fsbtn.style.cssText = 'position:absolute;top:10px;right:252px;z-index:5;margin:0;padding:5px 10px;font-size:11.5px;font-weight:700;border:0;border-radius:12px;background:rgba(30,27,46,0.82);color:#fff;cursor:pointer;backdrop-filter:blur(4px)';
+        fsbtn.style.cssText = 'position:absolute;top:10px;right:252px;z-index:5;margin:0;padding:5px 10px;font-size:11.5px;font-weight:700;border:0;border-radius:12px;background:rgba(30,27,46,0.86);color:#fff;cursor:pointer;backdrop-filter:blur(4px)';
         let isFullUi = false;
         const applyFullUi = () => {
           fsbtn.textContent = isFullUi ? '\u2716 Keluar Full' : '\u26F6 Fullscreen';
+          const cardEl = parent && parent.parentElement && parent.parentElement.classList.contains('card') ? parent.parentElement : null;
           if (parent) {
             if (isFullUi) {
-              parent.style.position = 'fixed';
-              parent.style.inset = '0';
+              if (cardEl) {
+                cardEl.style.position = 'fixed';
+                cardEl.style.inset = '0';
+                cardEl.style.zIndex = '9985';
+                cardEl.style.margin = '0';
+                cardEl.style.borderRadius = '0';
+                cardEl.style.width = '100vw';
+                cardEl.style.height = '100vh';
+                cardEl.style.display = 'flex';
+                cardEl.style.flexDirection = 'column';
+              }
+              parent.style.position = 'relative';
+              parent.style.inset = 'auto';
               parent.style.zIndex = '9990';
-              parent.style.width = '100vw';
-              parent.style.height = '100vh';
+              parent.style.width = '100%';
+              parent.style.flex = '1';
+              parent.style.height = 'auto';
+              parent.style.minHeight = '0';
               parent.style.aspectRatio = 'auto';
-              parent.style.borderRadius = '0';
+              parent.style.borderRadius = '12px';
               document.body.style.overflow = 'hidden';
+              if (parent.requestFullscreen) parent.requestFullscreen().catch(() => {});
             } else {
+              if (cardEl) {
+                cardEl.style.position = '';
+                cardEl.style.inset = '';
+                cardEl.style.zIndex = '';
+                cardEl.style.margin = '';
+                cardEl.style.borderRadius = '';
+                cardEl.style.width = '';
+                cardEl.style.height = '';
+                cardEl.style.display = '';
+                cardEl.style.flexDirection = '';
+              }
               parent.style.position = 'relative';
               parent.style.inset = '';
               parent.style.zIndex = '';
               parent.style.width = '100%';
+              parent.style.flex = '';
               parent.style.height = '';
+              parent.style.minHeight = '';
               parent.style.aspectRatio = '16/9';
               parent.style.borderRadius = '14px';
               document.body.style.overflow = '';
+              if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
             }
             this._resize();
           }
@@ -1566,34 +1595,36 @@
         bodyPivot.add(bag);
       }
 
-      // Kepala 3D
+      // Kepala kotak bergaya Roblox (blocky head)
       const headGroup = new T.Group();
       headGroup.position.y = 1.56;
       bodyPivot.add(headGroup);
 
-      const headGeo = new T.SphereGeometry(0.42, 14, 12);
+      const headGeo = new T.BoxGeometry(0.68, 0.68, 0.64);
       const head = new T.Mesh(headGeo, p.hj ? shirtMat : skinMat);
-      head.scale.set(1.04, 1.0, 0.96);
       head.castShadow = true;
-      head.add(new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(0.76, 0.76, 0.72)), this._outlineMat));
+      head.add(new T.LineSegments(new T.EdgesGeometry(headGeo), this._outlineMat));
       headGroup.add(head);
 
       if (p.hj) {
-        const face = new T.Mesh(new T.SphereGeometry(0.32, 12, 10), skinMat);
-        face.scale.set(0.95, 1.02, 0.65);
-        face.position.set(0, -0.02, 0.22);
+        const face = new T.Mesh(new T.BoxGeometry(0.50, 0.52, 0.12), skinMat);
+        face.position.set(0, -0.02, 0.28);
         headGroup.add(face);
       } else {
-        const hairCap = new T.Mesh(new T.SphereGeometry(0.44, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
-        hairCap.position.y = 0.03;
-        headGroup.add(hairCap);
+        const hairTop = new T.Mesh(new T.BoxGeometry(0.72, 0.22, 0.68), hairMat);
+        hairTop.position.set(0, 0.27, -0.01);
+        hairTop.add(new T.LineSegments(new T.EdgesGeometry(hairTop.geometry), this._outlineMat));
+        headGroup.add(hairTop);
+        const hairBack = new T.Mesh(new T.BoxGeometry(0.70, 0.56, 0.14), hairMat);
+        hairBack.position.set(0, 0.06, -0.27);
+        headGroup.add(hairBack);
       }
 
-      // Mata 3D kecil di depan wajah
+      // Mata kotak gaya Roblox di depan wajah
       const eyeMat = new T.MeshBasicMaterial({ color: '#18181b' });
       [-0.14, 0.14].forEach(ex => {
-        const eye = new T.Mesh(new T.SphereGeometry(0.055, 8, 8), eyeMat);
-        eye.position.set(ex, 0.02, 0.38);
+        const eye = new T.Mesh(new T.BoxGeometry(0.09, 0.13, 0.05), eyeMat);
+        eye.position.set(ex, 0.02, 0.33);
         headGroup.add(eye);
       });
 
@@ -1601,21 +1632,23 @@
       if (p.acc === 'glasses') {
         const gMat = new T.MeshBasicMaterial({ color: '#1e1b2e' });
         [-0.14, 0.14].forEach(gx => {
-          const rim = new T.Mesh(new T.BoxGeometry(0.18, 0.14, 0.05), gMat);
-          rim.position.set(gx, 0.03, 0.40);
+          const rim = new T.Mesh(new T.BoxGeometry(0.20, 0.16, 0.06), gMat);
+          rim.position.set(gx, 0.02, 0.34);
           headGroup.add(rim);
         });
       } else if (p.acc === 'cap') {
-        const cap = new T.Mesh(new T.BoxGeometry(0.68, 0.12, 0.52), new T.MeshLambertMaterial({ color: '#ffffff' }));
-        cap.position.set(0, 0.34, 0.08);
-        headGroup.add(cap);
+        const cap = new T.Mesh(new T.BoxGeometry(0.72, 0.14, 0.68), new T.MeshLambertMaterial({ color: '#ffffff' }));
+        cap.position.set(0, 0.38, 0.02);
+        const brim = new T.Mesh(new T.BoxGeometry(0.68, 0.06, 0.28), shirtMat);
+        brim.position.set(0, 0.34, 0.42);
+        headGroup.add(cap); headGroup.add(brim);
       } else if (p.acc === 'beret') {
-        const beret = new T.Mesh(new T.CylinderGeometry(0.46, 0.48, 0.16, 12), new T.MeshLambertMaterial({ color: '#3b0764' }));
-        beret.position.set(-0.04, 0.40, 0); beret.rotation.z = -0.14;
+        const beret = new T.Mesh(new T.BoxGeometry(0.76, 0.16, 0.72), new T.MeshLambertMaterial({ color: '#3b0764' }));
+        beret.position.set(-0.02, 0.40, 0); beret.rotation.z = -0.12;
         headGroup.add(beret);
       } else if (p.acc === 'headset') {
         const hsMat = new T.MeshLambertMaterial({ color: '#27272a' });
-        [-0.44, 0.44].forEach(hx => {
+        [-0.38, 0.38].forEach(hx => {
           const cup = new T.Mesh(new T.BoxGeometry(0.10, 0.28, 0.22), hsMat);
           cup.position.set(hx, 0.02, 0);
           headGroup.add(cup);
@@ -2191,8 +2224,9 @@
           m3.armL.rotation.x = -0.8 + Math.sin(t * 0.006 + a.idx) * 0.35;
           m3.armR.rotation.x = drinkPhase ? -2.2 : (-0.8 - Math.sin(t * 0.006 + a.idx) * 0.35);
         } else if (a.sleeping && !moving) {
+          m3.root.position.y = floorBase + 0.36;
           m3.bodyPivot.rotation.x = -Math.PI / 2;
-          m3.bodyPivot.position.set(0, 0.54, 0.35 + Math.sin(t * 0.0022 + a.idx) * 0.015);
+          m3.bodyPivot.position.set(0, 0.18, 0.28 + Math.sin(t * 0.0022 + a.idx) * 0.012);
         } else if (a.lounging && !moving) {
           m3.bodyPivot.rotation.x = -Math.PI / 2.25;
           m3.bodyPivot.position.set(0, 0.32, 0.22 + Math.sin(t * 0.0025 + a.idx) * 0.015);
