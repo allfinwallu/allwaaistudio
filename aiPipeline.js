@@ -27,14 +27,18 @@ const AIPipeline={
   const t=await this.chat(`Tulis ulang narasi satu adegan video ini sesuai instruksi "${ins}". Narasi: "${text}". Balas HANYA teks narasi barunya, 1-2 kalimat.`);
   return t?t.trim().replace(/^["'\[]+|["'\]]+$/g,''):null},
  async storyboard(texts){ // kembalikan prompt gambar (Inggris) per adegan
-  const a=this.parse(await this.chat(`Untuk tiap adegan naskah berikut, tulis prompt gambar singkat dalam bahasa Inggris (tanpa teks di gambar). Naskah: ${JSON.stringify(texts)}. Balas HANYA array JSON string.`)||'');
+  const a=this.parse(await this.chat(`Untuk tiap adegan naskah berikut, tulis prompt gambar LATAR singkat dalam bahasa Inggris (pemandangan atau suasana saja, tanpa orang, tanpa teks). Naskah: ${JSON.stringify(texts)}. Balas HANYA array JSON string.`)||'');
   return texts.map((s,i)=>a&&a[i]?String(a[i]):s)},
  image(prompt,style='Kartun 3D'){return new Promise(res=>{const im=new Image();im.crossOrigin='anonymous';const t=setTimeout(()=>res(null),CFG.imgTimeout);
   im.onload=()=>{clearTimeout(t);res(im)};im.onerror=()=>{clearTimeout(t);res(null)};
   im.src=`${CFG.imgUrl}${encodeURIComponent(prompt+', '+(STYLES[style]||''))}?width=${CFG.imgW}&height=${CFG.imgH}&nologo=true&seed=${Math.random()*99999|0}`})},
- async voiceOne(text){
+ async veoPrompts(texts,style='Kartun 3D'){ // prompt klip Veo (Inggris) siap tempel ke Gemini
+  const a=this.parse(await this.chat(`Untuk tiap adegan narasi berikut, tulis satu prompt Inggris untuk membuat klip video vertikal 9:16 berdurasi 8 detik, gaya "${style}", gerakan kamera sinematik, tanpa teks di layar dan tanpa dialog. Narasi: ${JSON.stringify(texts)}. Balas HANYA array JSON string.`)||'');
+  return texts.map((s,i)=>a&&a[i]?String(a[i]):`${s} - cinematic vertical 9:16 video, 8 seconds, ${style}, smooth camera movement, no on-screen text, no speech`)},
+ async voiceOne(text,who){
   const ctx=this.audioCtx();
-  for(const o of [{provider:'openai',voice:'nova'},{language:'id-ID'},{}]){
+  const fem=window.PRESENTERS&&PRESENTERS[who]&&PRESENTERS[who].f;
+  for(const o of [{provider:'openai',voice:fem?'nova':'onyx'},{language:'id-ID'},{}]){
    try{const au=await puter.ai.txt2speech(text,o);const ab=await (await fetch(au.src)).arrayBuffer();return await ctx.decodeAudioData(ab)}catch(e){console.warn('txt2speech',o,e)}}
   return null}
 };

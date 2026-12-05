@@ -19,22 +19,28 @@ button.s{background:var(--bd);color:var(--tx)}button:disabled{opacity:.5}
 dialog{border:0;border-radius:18px;padding:18px;width:min(560px,94vw);background:var(--card);color:var(--tx)}
 dialog::backdrop{background:rgba(20,15,40,.55)}dialog h2{margin:0 0 8px;font-size:18px}
 select{padding:9px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font:inherit}.opt{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:13px;align-items:center}
-.row{display:flex;gap:6px;align-items:center;margin-top:6px}.row input{flex:1}.row button{margin:0;padding:8px 10px}.tag{font-size:11px;color:var(--ac)}#rows{max-height:34vh;overflow:auto;margin-top:8px}
+.row{display:flex;gap:6px;align-items:center;margin-top:6px}.row input{flex:1;min-width:0}.row select{max-width:92px;padding:6px}.row button{margin:0;padding:8px 10px}.tag{font-size:11px;color:var(--ac)}#rows{max-height:34vh;overflow:auto;margin-top:8px}
+.vrow{border:1px solid var(--bd);border-radius:12px;padding:10px;margin-top:8px}.vp{font-size:12px;color:var(--mut);margin:6px 0;white-space:pre-wrap}.vrow .row{flex-wrap:wrap}
 video{width:100%;max-height:60vh;border-radius:12px;background:#000}
 </style></head><body>
-<header><h1>🏢 Kantor AI Video Studio <small style="font-size:12px;color:var(--ac)">v2</small></h1><p>Dari ide sampai video siap unduh. Dua titik cek: naskah dan video.</p></header>
+<header><h1>🏢 Kantor AI Video Studio <small style="font-size:12px;color:var(--ac)">v3.1</small></h1><p>Dari ide sampai video siap unduh. Dua titik cek: naskah dan video.</p></header>
 <main>
 <div class="card"><canvas id="o" width="900" height="520"></canvas></div>
-<div class="card"><input id="topic" placeholder="Topik video, contoh: usaha barbershop"><button id="go">Mulai kerja</button><div class="opt"><label>Gaya <select id="style"></select></label><label>Musik <select id="mood"><option value="santai">Santai</option><option value="semangat">Semangat</option><option value="tenang">Tenang</option><option value="tanpa">Tanpa musik</option></select></label></div><div id="ideas"></div><div id="stat"></div></div>
+<div class="card"><input id="topic" placeholder="Topik video, contoh: usaha barbershop"><button id="go">Mulai kerja</button><div class="opt"><label>Gaya <select id="style"></select></label><label>Musik <select id="mood"><option value="santai">Santai</option><option value="semangat">Semangat</option><option value="tenang">Tenang</option><option value="tanpa">Tanpa musik</option></select></label></div><div id="qline" style="font-size:12px;color:var(--mut);margin-top:6px"></div><div id="ideas"></div><div id="stat"></div></div>
 </main>
 
 <dialog id="dS"><h2>✍️ Cek naskah (Allfin)</h2><p style="margin:0 0 6px;font-size:13px;color:var(--mut)">Satu baris = satu adegan. Boleh diedit.</p>
 <textarea id="txt"></textarea><button id="ok">Setujui &amp; produksi</button><button class="s" id="cancelS">Batal</button></dialog>
 
 <dialog id="dV"><h2>🎬 Cek video (Allfin)</h2><video id="v" controls playsinline></video>
-<a class="btn" id="dl" download>⬇️ Unduh video</a><button class="s" id="closeV">Tutup</button>
-<h2 style="margin-top:14px;font-size:15px">Revisi per adegan (Nurma)</h2><div id="rows"></div>
+<a class="btn" id="dl" download>⬇️ Unduh video</a><button class="s" id="veoBtn">🎥 Klip Veo (Gemini)</button><button class="s" id="closeV">Tutup</button>
+<h2 style="margin-top:14px;font-size:15px">Revisi per adegan (pembawa narasi, teks, gambar)</h2><div id="rows"></div>
 <button id="rerender">Render ulang (hanya yang berubah)</button><button class="s" id="rvAll">Revisi semua dengan AI</button></dialog>
+
+<dialog id="dVeo"><h2>🎥 Klip Veo dari Gemini (opsional)</h2>
+<p style="margin:0 0 6px;font-size:13px;color:var(--mut)">Salin prompt, buat klip di aplikasi Gemini, unduh, lalu unggah di sini. Klip menjadi latar adegan (suaranya dimatikan, narasi tetap dari tim kita).</p>
+<div id="qedit"></div><button id="vpGo">Siapkan semua prompt</button><a class="btn" target="_blank" rel="noopener" href="https://gemini.google.com/app">Buka Gemini</a><button class="s" id="veoClose">Selesai</button>
+<div id="veoRows" style="max-height:44vh;overflow:auto"></div></dialog>
 
 <script src="https://js.puter.com/v2/"></script>
 <script src="officeEngine.js"></script>
@@ -45,7 +51,7 @@ const $=s=>document.querySelector(s),stat=t=>$('#stat').textContent=t;
 const off=new OfficeEngine($('#o'));off.start();
 Object.keys(STYLES).forEach(k=>$('#style').add(new Option(k,k)));
 let topic='',idea='',S=[],busy=0; // S: [{text,prompt,img,buf,dT,dI}]
-const mk=t=>({text:t,dT:1,dI:1});
+const mk=(t,i=0)=>({text:t,who:['allfin','nurma'][i%2],dT:1,dI:1,dV:1}),GEN=k=>PRESENTERS[k].f?1:0;
 $('#style').onchange=()=>S.forEach(s=>s.dI=1);
 $('#go').onclick=async()=>{topic=$('#topic').value.trim();if(!topic)return $('#topic').focus();
  AIPipeline.audioCtx();$('#go').disabled=1;$('#ideas').textContent='';off.work('allfin','Silakan, tim!');off.work('rida','Cari ide…');stat('Rida mencari ide…');
@@ -56,13 +62,14 @@ async function pick(s){idea=s;$('#ideas').textContent='✅ '+s;off.work('ayi','N
 function openScript(){$('#txt').value=S.map(s=>s.text).join('\n');off.work('allfin','Cek naskah');stat('Menunggu persetujuan naskah.');$('#dS').showModal()}
 $('#cancelS').onclick=()=>{$('#dS').close();off.rest('allfin');stat('Dibatalkan.')};
 $('#ok').onclick=async()=>{const L=$('#txt').value.split('\n').map(s=>s.trim()).filter(Boolean);if(!L.length)return;
- S=L.map((t,i)=>S[i]&&S[i].text===t?S[i]:mk(t));$('#dS').close();off.rest('allfin');await produce()};
+ S=L.map((t,i)=>{const o=S[i];if(o&&o.text===t)return o;const n=mk(t,i);if(o)n.who=o.who;return n});$('#dS').close();off.rest('allfin');await produce()};
 async function produce(){if(busy)return;busy=1;$('#rerender').disabled=1;try{
  const T=S.filter(s=>s.dT);
- if(T.length){off.work('sarmain','Storyboard…');stat('Sarmain menyusun storyboard…');const p=await AIPipeline.storyboard(T.map(s=>s.text));T.forEach((s,i)=>s.prompt=p[i]);off.rest('sarmain')}
+ if(T.length){off.work('sarmain','Storyboard…');stat('Sarmain menyusun storyboard…');const p=await AIPipeline.storyboard(T.map(s=>s.text));T.forEach((s,i)=>{s.prompt=p[i];s.dT=0});off.rest('sarmain')}
  const I=S.filter(s=>s.dI);let n=0;
- if(I.length){off.work('ikhsan','Gambar');for(const s of I){n++;off.say('ikhsan',`Gambar ${n}/${I.length}`);stat(`Ikhsan membuat gambar ${n}/${I.length} (Pollinations)…`);s.img=await AIPipeline.image(s.prompt,$('#style').value);s.dI=0}off.rest('ikhsan')}
- n=0;if(T.length){off.work('syifa','Rekam suara');for(const s of T){n++;off.say('syifa',`Suara ${n}/${T.length}`);stat(`Syifa membuat suara ${n}/${T.length} (Puter.js)…`);s.buf=await AIPipeline.voiceOne(s.text);s.dT=0}off.rest('syifa')}
+ if(I.length){off.work('ikhsan','Gambar');for(const s of I){n++;off.say('ikhsan',`Gambar ${n}/${I.length}`);stat(`Ikhsan membuat gambar latar ${n}/${I.length} (Pollinations)…`);s.img=await AIPipeline.image(s.prompt,$('#style').value);s.dI=0}off.rest('ikhsan')}
+ const V=S.filter(s=>s.dV);n=0;
+ if(V.length){off.work('syifa','Rekam suara');for(const s of V){n++;off.say('syifa',`Suara ${n}/${V.length}`);stat(`Syifa membuat suara ${n}/${V.length} (Puter.js)…`);s.buf=await AIPipeline.voiceOne(s.text,s.who);s.env=null;s.dV=0}off.rest('syifa')}
  const miss=S.filter(s=>!s.img).length+S.filter(s=>!s.buf).length;
  off.work('bima','Render 0%');
  const{blob,ext}=await new VideoRenderer().render(S,p=>{off.say('bima','Render '+p+'%');stat('Bima merender video '+p+'%…')},{mood:$('#mood').value});off.rest('bima');
@@ -70,12 +77,45 @@ async function produce(){if(busy)return;busy=1;$('#rerender').disabled=1;try{
  stat(miss?`Video jadi. ${miss} gambar/suara gagal dibuat dan diganti cadangan.`:'Video jadi!');off.work('allfin','Cek video');$('#dV').showModal();
 }catch(e){console.error(e);['sarmain','ikhsan','syifa','bima'].forEach(k=>off.rest(k));stat('Gagal: '+e.message)}finally{busy=0;$('#rerender').disabled=0}}
 function rows(){const box=$('#rows');box.textContent='';S.forEach((s,i)=>{const r=document.createElement('div');r.className='row';
- r.innerHTML='<b>'+(i+1)+'</b><input><button class="s" title="Revisi teks dengan AI">🤖</button><button class="s" title="Gambar baru">🖼️</button><span class="tag"></span>';
- const inp=r.querySelector('input'),[bA,bI]=r.querySelectorAll('button'),tag=r.querySelector('.tag');inp.value=s.text;inp.dataset.i=i;
+ r.innerHTML='<b>'+(i+1)+'</b><select title="Pembawa narasi"></select><input><button class="s" title="Revisi teks dengan AI">🤖</button><button class="s" title="Gambar baru">🖼️</button><span class="tag"></span>';
+ const sel=r.querySelector('select'),inp=r.querySelector('input'),[bA,bI]=r.querySelectorAll('button'),tag=r.querySelector('.tag');
+ Object.keys(PRESENTERS).forEach(k=>sel.add(new Option(PRESENTERS[k].n,k)));sel.value=s.who;sel.dataset.i=i;inp.value=s.text;inp.dataset.i=i;
  bA.onclick=async()=>{const q=prompt('Instruksi revisi adegan '+(i+1)+':','lebih singkat dan lebih lucu');if(!q)return;off.work('nurma','Revisi adegan '+(i+1));const t=await AIPipeline.reviseScene(inp.value,q);off.rest('nurma');if(t){inp.value=t;tag.textContent='teks baru'}else tag.textContent='AI gagal'};
  bI.onclick=()=>{s.dI=1;tag.textContent='gambar baru'};box.append(r)})}
-$('#rerender').onclick=async()=>{document.querySelectorAll('#rows input').forEach(inp=>{const s=S[+inp.dataset.i],v=inp.value.trim();if(v&&v!==s.text){s.text=v;s.dT=1;s.dI=1}});$('#dV').close();off.rest('allfin');await produce()};
+$('#rerender').onclick=async()=>{
+ document.querySelectorAll('#rows select').forEach(sl=>{const s=S[+sl.dataset.i];if(sl.value!==s.who){if(GEN(sl.value)!==GEN(s.who))s.dV=1;s.who=sl.value}});
+ document.querySelectorAll('#rows input').forEach(inp=>{const s=S[+inp.dataset.i],v=inp.value.trim();if(v&&v!==s.text){s.text=v;s.dT=1;s.dI=1;s.dV=1}});
+ $('#dV').close();off.rest('allfin');await produce()};
 $('#closeV').onclick=()=>{$('#dV').close();off.rest('allfin')};
 $('#rvAll').onclick=async()=>{const q=prompt('Instruksi revisi untuk seluruh naskah:','lebih lucu dan lebih singkat');if(!q)return;$('#dV').close();off.work('nurma','Merevisi…');stat('Nurma merevisi naskah…');
  const a=await AIPipeline.revise(S.map(s=>s.text),q);off.rest('nurma');if(a)S=a.map(mk);else stat('Revisi AI gagal, edit naskah manual.');openScript()};
+
+/* ===== Kuota Veo + klip manual (Dewi, Admin Kuota) ===== */
+const QK='kav-quota-v1',PT=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'});
+let Q=null;try{Q=JSON.parse(localStorage.getItem(QK))}catch(e){}
+if(!Q||!Q.accs)Q={accs:[{n:'Gemini Pro',lim:3,per:'day',used:0,key:''},{n:'Cadangan Plus',lim:10,per:'month',used:0,key:''}]};
+const qLeft=a=>Math.max(0,a.lim-a.used),qSave=()=>{try{localStorage.setItem(QK,JSON.stringify(Q))}catch(e){}};
+function qRoll(){const d=PT(),m=d.slice(0,7);Q.accs.forEach(a=>{const k=a.per=='day'?d:m;if(a.key!==k){a.key=k;a.used=0}});qSave()}
+const qText=()=>{qRoll();return Q.accs.map(a=>`${a.n}: sisa ${qLeft(a)}/${a.lim} ${a.per=='day'?'hari ini':'bulan ini'}`).join(' · ')};
+function dewiSay(extra){qRoll();const left=Q.accs.reduce((n,a)=>n+qLeft(a),0);
+ off.work('dewi',extra||(left?'Kuota Veo: '+Q.accs.map(a=>a.n.split(' ')[0]+' '+qLeft(a)+'/'+a.lim).join(' · '):'Kuota Veo habis! Pakai mode gratis'));
+ $('#qline').textContent='🎥 '+qText();clearTimeout(dewiSay.t);dewiSay.t=setTimeout(()=>off.rest('dewi'),9000)}
+function qUI(){const b=$('#qedit');b.textContent='';Q.accs.forEach(a=>{const d=document.createElement('div');d.className='row';
+ d.innerHTML='<span style="min-width:110px">'+a.n+'</span>batas <input type="number" min="0" style="max-width:64px" class="l"> terpakai <input type="number" min="0" style="max-width:64px" class="u"><span class="tag">'+(a.per=='day'?'per hari, reset 00.00 PT':'per bulan')+'</span>';
+ const l=d.querySelector('.l'),u=d.querySelector('.u');l.value=a.lim;u.value=a.used;l.onchange=()=>{a.lim=+l.value||0;qSave();dewiSay()};u.onchange=()=>{a.used=+u.value||0;qSave();dewiSay()};b.append(d)})}
+function veoRows(){qRoll();qUI();const box=$('#veoRows');box.textContent='';
+ S.forEach((s,i)=>{const r=document.createElement('div');r.className='vrow';
+  r.innerHTML='<b>Adegan '+(i+1)+'</b> <span class="tag"></span><div class="vp"></div><div class="row"><button class="s cp">📋 Salin prompt</button><select class="ac"></select><input type="file" accept="video/*" class="fl"><button class="s rm" title="Lepas klip">✖</button></div>';
+  const vp=r.querySelector('.vp'),tag=r.querySelector('.tag'),ac=r.querySelector('.ac'),fl=r.querySelector('.fl');
+  vp.textContent=s.vp||'(klik "Siapkan semua prompt")';tag.textContent=s.clip?'klip terpasang ✓':'';
+  Q.accs.forEach((a,k)=>ac.add(new Option(a.n+' (sisa '+qLeft(a)+')',k)));ac.value=Math.max(0,Q.accs.findIndex(a=>qLeft(a)>0));
+  r.querySelector('.cp').onclick=()=>{if(!s.vp)return;navigator.clipboard&&navigator.clipboard.writeText(s.vp);tag.textContent='prompt disalin'};
+  r.querySelector('.rm').onclick=()=>{s.clip=null;tag.textContent='klip dilepas'};
+  fl.onchange=async()=>{const f=fl.files[0];if(!f)return;const v=document.createElement('video');v.muted=true;v.loop=true;v.playsInline=true;v.preload='auto';v.src=URL.createObjectURL(f);
+   await new Promise(res=>{v.onloadeddata=res;v.onerror=res;setTimeout(res,8000)});s.clip=v;const a=Q.accs[+ac.value];a.used++;qSave();tag.textContent='klip terpasang ✓';dewiSay('Klip adegan '+(i+1)+': '+a.n.split(' ')[0]+' sisa '+qLeft(a));qUI()};
+  box.append(r)})}
+$('#vpGo').onclick=async()=>{if(!S.length)return;off.work('sarmain','Prompt Veo…');const p=await AIPipeline.veoPrompts(S.map(s=>s.text),$('#style').value);p.forEach((t,i)=>{if(S[i])S[i].vp=t});off.rest('sarmain');veoRows()};
+$('#veoBtn').onclick=()=>{veoRows();dewiSay();$('#dVeo').showModal()};
+$('#veoClose').onclick=()=>{$('#dVeo').close()};
+setTimeout(()=>dewiSay(),1500);
 </script></body></html>

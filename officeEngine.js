@@ -26,6 +26,7 @@ ayi:{acc:'pen',n:'Ayi',col:'#16a34a',hr:'#111',w:[10,2.9]},
 sarmain:{acc:'beret',n:'Sarmain',col:'#8b5cf6',hr:'#5a3a1a',w:[2.2,4.8]},
 ikhsan:{acc:'glasses',n:'Ikhsan',col:'#0ea5e9',hr:'#222',w:[13,2.9]},
 syifa:{acc:'headset',n:'Syifa',col:'#ec4899',hr:'#3b2314',hj:1,w:[4.6,4.8]},
+dewi:{acc:'glasses',n:'Dewi',col:'#14b8a6',hr:'#2a1a10',hj:1,w:[14.4,4.3]},
 bima:{acc:'cap',n:'Bima',col:'#ef4444',hr:'#222',w:[10,5.5]}};
 class OfficeEngine{
  constructor(cv){this.cv=cv;this.g=cv.getContext('2d');this.a={};
