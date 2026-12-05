@@ -1,4 +1,4 @@
-/* officeEngine.js v5.3 - Kantor AI Full 3D HD Aesthetic + Siklus Siang/Sore/Malam Realtime + Lampu Kantor & Taman
+/* officeEngine.js v5.4 - Kantor AI Full 3D HD + Lampu Tembok & Pintu Depan + Bangunan Kaca Zoom-Out + Jalan Raya + Pagar Kolam + Berenang & Minum
    Tetap ringan untuk HP/iPad (low-poly, shadowMap 1024, tekstur 256px) & 100% kompatibel dengan index.html v5.0:
    - Putar 360° & Zoom (OrbitControls)
    - 8 Ruangan detail bergaya kartun 3D ber-outline tegas mirip ilustrasi
@@ -119,6 +119,14 @@
     { x: 0.915, y: 0.585 }, { x: 0.940, y: 0.610 }
   ];
 
+  // Titik berenang di dalam kolam renang (masuk lewat deck x: 0.915, y: 0.61)
+  const SWIM_SPOTS = [
+    { x: 0.922, y: 0.695, swim: 1 },
+    { x: 0.955, y: 0.775, swim: 1 },
+    { x: 0.925, y: 0.835, swim: 1 }
+  ];
+  const POOL_ENTRY = { x: 0.915, y: 0.605 };
+
   const CAST = {
     allfin:  { n: 'Allfin',  col: '#2f6fed', hr: '#1e1e26', acc: 'tie',     dot: '#16a34a', w: [0.740, 0.315] },
     rida:    { n: 'Rida',    col: '#f59e0b', hr: '#4a2c18', acc: 'glasses', dot: '#16a34a', w: [0.875, 0.315] },
@@ -142,28 +150,38 @@
   function buildChibiSpriteSheet(cfg) {
     const FW = 96, FH = 112;
     const cv = document.createElement('canvas');
-    cv.width = FW * 4; cv.height = FH;
+    cv.width = FW * 6; cv.height = FH;
     const g = cv.getContext('2d');
     const SK = '#f7cba4', SK_SH = '#e2ae82', OUT = '#1f1a2e';
 
-    for (let frame = 0; frame < 4; frame++) {
+    for (let frame = 0; frame < 6; frame++) {
+      const isSwim = frame >= 4;
+      const isDrink = frame === 5;
       g.save();
       g.translate(frame * FW + FW / 2, FH - 14);
       const walkL = frame === 1 ? 1 : frame === 2 ? -1 : 0;
-      const bob = frame === 1 || frame === 2 ? -3 : frame === 3 ? -1 : 0;
-      const armWork = frame === 3 ? -7 : 0;
+      const bob = frame === 1 || frame === 2 ? -3 : frame === 3 ? -1 : (isSwim ? 8 : 0);
+      const armWork = frame === 3 ? -7 : (isDrink ? -12 : 0);
 
-      g.fillStyle = 'rgba(20, 15, 35, 0.26)';
-      g.beginPath(); g.ellipse(0, 2, 18, 7.5, 0, 0, Math.PI * 2); g.fill();
+      if (!isSwim) {
+        g.fillStyle = 'rgba(20, 15, 35, 0.26)';
+        g.beginPath(); g.ellipse(0, 2, 18, 7.5, 0, 0, Math.PI * 2); g.fill();
+      } else {
+        // Riak air di sekitar ban renang
+        g.strokeStyle = 'rgba(255, 255, 255, 0.85)'; g.lineWidth = 2.5;
+        g.beginPath(); g.ellipse(0, -10, 28, 10, 0, 0, Math.PI * 2); g.stroke();
+      }
       g.translate(0, bob); g.lineJoin = 'round'; g.lineCap = 'round';
 
-      const drawLeg = (ox, oy) => {
-        g.fillStyle = '#2d3748'; g.strokeStyle = OUT; g.lineWidth = 2.6;
-        g.beginPath(); g.roundRect(ox - 5, -16 + oy, 10, 11, 3); g.fill(); g.stroke();
-        g.fillStyle = '#18181b';
-        g.beginPath(); g.roundRect(ox - 5.5, -7 + oy, 11, 6.5, 3); g.fill(); g.stroke();
-      };
-      drawLeg(-7, walkL * 3.5); drawLeg(7, -walkL * 3.5);
+      if (!isSwim) {
+        const drawLeg = (ox, oy) => {
+          g.fillStyle = '#2d3748'; g.strokeStyle = OUT; g.lineWidth = 2.6;
+          g.beginPath(); g.roundRect(ox - 5, -16 + oy, 10, 11, 3); g.fill(); g.stroke();
+          g.fillStyle = '#18181b';
+          g.beginPath(); g.roundRect(ox - 5.5, -7 + oy, 11, 6.5, 3); g.fill(); g.stroke();
+        };
+        drawLeg(-7, walkL * 3.5); drawLeg(7, -walkL * 3.5);
+      }
 
       const drawArm = (side, swing) => {
         const ax = side * 14, ay = -34 + swing;
@@ -239,6 +257,28 @@
         g.beginPath(); g.roundRect(-22, headY - 4, 5, 11, 2); g.fill();
         g.beginPath(); g.roundRect(17, headY - 4, 5, 11, 2); g.fill();
         g.lineWidth = 1.8; g.beginPath(); g.moveTo(-19, headY + 5); g.quadraticCurveTo(-15, headY + 12, -6, headY + 10); g.stroke();
+      }
+
+      if (isSwim) {
+        // Ban renang warna-warni di pinggang
+        g.strokeStyle = OUT; g.lineWidth = 2.6;
+        g.fillStyle = '#fb7185';
+        g.beginPath(); g.ellipse(0, -21, 21, 9, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.fillStyle = '#fef08a';
+        g.beginPath(); g.ellipse(-10, -21, 5, 6.5, 0.2, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.ellipse(10, -21, 5, 6.5, -0.2, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#38bdf8';
+        g.beginPath(); g.ellipse(0, -22, 11, 4.2, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+
+        // Gelas minuman segar + sedotan saat frame 5 (minum di kolam)
+        if (isDrink) {
+          g.fillStyle = '#fb923c'; g.strokeStyle = OUT; g.lineWidth = 2.2;
+          g.beginPath(); g.roundRect(14, -44, 11, 14, 3); g.fill(); g.stroke();
+          g.fillStyle = '#fff'; g.fillRect(14, -44, 11, 3.5);
+          // Sedotan merah miring ke mulut
+          g.strokeStyle = '#ef4444'; g.lineWidth = 2.4;
+          g.beginPath(); g.moveTo(19, -44); g.lineTo(14, -52); g.lineTo(7, -51); g.stroke();
+        }
       }
       g.restore();
     }
@@ -414,6 +454,39 @@
     return tx;
   }
 
+  function makeRoadTex() {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = '#334155'; g.fillRect(0, 0, 256, 128);
+    // Tekstur aspal halus
+    for (let i = 0; i < 220; i++) {
+      g.fillStyle = i % 2 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.08)';
+      g.fillRect((i * 53) % 256, (i * 29) % 128, 3, 2);
+    }
+    // Garis tepi putih solid
+    g.fillStyle = '#e2e8f0';
+    g.fillRect(0, 8, 256, 4);
+    g.fillRect(0, 116, 256, 4);
+    // Garis putus-putus tengah jalan
+    g.fillStyle = '#facc15';
+    g.fillRect(24, 61, 88, 6);
+    g.fillRect(152, 61, 88, 6);
+    const tx = new THREE.CanvasTexture(c);
+    tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(14, 1);
+    return tx;
+  }
+
+  function makeSignTex() {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 96;
+    const g = c.getContext('2d');
+    g.fillStyle = '#1e1b2e'; g.fillRect(0, 0, 512, 96);
+    g.strokeStyle = '#ff7a3d'; g.lineWidth = 6; g.strokeRect(4, 4, 504, 88);
+    g.fillStyle = '#ffffff'; g.font = 'bold 38px system-ui, sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('KANTOR AI STUDIO', 256, 50);
+    return new THREE.CanvasTexture(c);
+  }
+
   const TIME_THEMES = {
     morning: {
       sky: '#d7f0ff', hemiSky: '#fff9ed', hemiGnd: '#bfd5c8', hemiInt: 0.84,
@@ -460,6 +533,8 @@
       this.timeMode = opt.timeMode || 'auto'; // 'auto' | 'day' | 'sunset' | 'night'
       this._curPhase = 'day';
       this._lampBulbs = [];
+      this._cars = [];
+      this._extAlpha = 0;
 
       const parent = cv.parentElement;
       if (parent && getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
@@ -497,9 +572,9 @@
       const T = window.THREE;
       this.scene = new T.Scene();
       this.scene.background = new T.Color('#dbeeff');
-      this.scene.fog = new T.Fog('#dbeeff', 38, 88);
+      this.scene.fog = new T.Fog('#dbeeff', 52, 128);
 
-      this.camera = new T.PerspectiveCamera(35, 16 / 9, 0.5, 120);
+      this.camera = new T.PerspectiveCamera(35, 16 / 9, 0.5, 180);
       this.camera.position.set(0.5, 22, 23.5);
 
       this.renderer = new T.WebGLRenderer({ canvas: this.cv, antialias: true, powerPreference: 'default' });
@@ -513,7 +588,7 @@
         this.controls.dampingFactor = 0.08;
         this.controls.maxPolarAngle = Math.PI / 2.2;
         this.controls.minDistance = 9;
-        this.controls.maxDistance = 44;
+        this.controls.maxDistance = 68;
         this.controls.target.set(0.4, 0.5, 0.3);
         this.controls.update();
       }
@@ -532,13 +607,15 @@
       this.scene.add(sun);
       this._sunLight = sun;
 
-      // 2 Lampu ruangan hangat (tanpa shadowMap agar tetap enteng di HP) yang otomatis menyala saat sore/malam
+      // 3 Lampu hangat (2 dalam kantor + 1 teras depan) tanpa shadowMap agar tetap enteng di HP
       this._indoorLights = [
         new T.PointLight('#ffd89b', 0, 26, 1.5),
-        new T.PointLight('#ffe0a8', 0, 26, 1.5)
+        new T.PointLight('#ffe0a8', 0, 26, 1.5),
+        new T.PointLight('#ffdf9e', 0, 22, 1.5)
       ];
       this._indoorLights[0].position.set(-6.5, 4.2, 0.5);
       this._indoorLights[1].position.set(7.0, 4.2, 0.5);
+      this._indoorLights[2].position.set(0.0, 2.8, 9.2);
       this._indoorLights.forEach(l => this.scene.add(l));
 
       // Bintang-bintang kecil di langit malam (sangat ringan: 90 titik)
@@ -725,6 +802,72 @@
 
       // 4 Lampu taman yang otomatis menyala hangat saat sore & malam
       [[-3.2, 9.2], [3.2, 9.2], [-16.6, 8.2], [17.4, 8.2]].forEach(([x, z]) => this._lampPost(x, z));
+
+      // Jalan Raya beraspal di depan kantor + trotoar + mobil kecil
+      const road = new T.Mesh(
+        new T.PlaneGeometry(140, 6.2),
+        new T.MeshLambertMaterial({ map: makeRoadTex() })
+      );
+      road.rotation.x = -Math.PI / 2;
+      road.position.set(0, -0.44, 17.6);
+      road.receiveShadow = true;
+      this.scene.add(road);
+
+      // Trotoar kiri & kanan jalan raya
+      [14.25, 20.95].forEach(cz => {
+        const curb = new T.Mesh(
+          new T.BoxGeometry(140, 0.14, 0.65),
+          new T.MeshLambertMaterial({ color: '#cbd5e1' })
+        );
+        curb.position.set(0, -0.40, cz);
+        curb.receiveShadow = true;
+        this.scene.add(curb);
+      });
+
+      // Lampu penerangan jalan raya
+      [-18, -6, 6, 18].forEach(lx => this._lampPost(lx, 14.1));
+
+      // 2 Mobil kartun ringan melintas di jalan raya
+      this._spawnCar('#ef4444', 16.2, 0.085, -24);
+      this._spawnCar('#3b82f6', 19.0, -0.072, 22);
+    }
+
+    _spawnCar(color, z, speed, startX) {
+      const T = window.THREE;
+      const g = new T.Group();
+      const body = new T.Mesh(new T.BoxGeometry(2.6, 0.65, 1.35), new T.MeshLambertMaterial({ color }));
+      body.position.y = 0.45; body.castShadow = true; g.add(body);
+      const cabin = new T.Mesh(new T.BoxGeometry(1.4, 0.52, 1.15), new T.MeshLambertMaterial({ color: '#e2e8f0' }));
+      cabin.position.set(-0.1, 1.0, 0); cabin.castShadow = true; g.add(cabin);
+      const wMat = new T.MeshLambertMaterial({ color: '#1e293b' });
+      [[-0.8, -0.68], [0.8, -0.68], [-0.8, 0.68], [0.8, 0.68]].forEach(([wx, wz]) => {
+        const w = new T.Mesh(new T.CylinderGeometry(0.24, 0.24, 0.18, 8), wMat);
+        w.rotation.x = Math.PI / 2; w.position.set(wx, 0.24, wz); g.add(w);
+      });
+      // Lampu depan mobil
+      const hlMat = new T.MeshBasicMaterial({ color: '#fef08a' });
+      const dir = speed > 0 ? 1 : -1;
+      [-0.42, 0.42].forEach(hz => {
+        const hl = new T.Mesh(new T.BoxGeometry(0.1, 0.16, 0.22), hlMat);
+        hl.position.set(dir * 1.32, 0.48, hz); g.add(hl);
+      });
+      g.position.set(startX, -0.44, z);
+      this.scene.add(g);
+      this._cars.push({ g, speed });
+    }
+
+    _wallLamp(nx, ny, yHeight = 1.65) {
+      const T = window.THREE;
+      const g = new T.Group();
+      const mount = new T.Mesh(new T.BoxGeometry(0.24, 0.36, 0.16), new T.MeshLambertMaterial({ color: '#1e293b' }));
+      g.add(mount);
+      const bulbMat = new T.MeshBasicMaterial({ color: '#e2e8f0' });
+      const bulb = new T.Mesh(new T.BoxGeometry(0.18, 0.24, 0.18), bulbMat);
+      bulb.position.set(0, -0.02, 0.10);
+      g.add(bulb);
+      this._lampBulbs.push(bulbMat);
+      g.position.set(toX(nx), yHeight, toZ(ny));
+      this.scene.add(g);
     }
 
     _lampPost(wx, wz) {
@@ -856,6 +999,79 @@
 
       // Tanaman hias indoor di sudut ruangan
       [[0.31, 0.43], [0.68, 0.43], [0.09, 0.59], [0.64, 0.85], [0.90, 0.46], [0.31, 0.18], [0.67, 0.18]].forEach(([x, y]) => this._plant(x, y));
+
+      // ===== 9. PAGAR PRIVASI KOLAM RENANG =====
+      const fenceWood = makeWoodWallTex('#b07d4f', '#9a683e');
+      // Pagar kanan, depan, dan sebagian atas kolam (tetap ada celah pintu masuk di x: 0.87..0.91 untuk karyawan berenang)
+      this._box(0.980, 0.555, 0.992, 0.895, 1.75, '#ffffff', 0, { mat: { map: fenceWood } });
+      this._box(0.862, 0.888, 0.992, 0.900, 1.75, '#ffffff', 0, { mat: { map: fenceWood } });
+      this._box(0.928, 0.555, 0.992, 0.568, 1.75, '#ffffff', 0, { mat: { map: fenceWood } });
+      // Tiang pagar gelap
+      [[0.986, 0.56], [0.986, 0.72], [0.986, 0.894], [0.868, 0.894], [0.930, 0.56]].forEach(([px, py]) => {
+        this._box(px - 0.005, py - 0.005, px + 0.005, py + 0.005, 1.85, '#1f1a2e', 0, { outline: false });
+      });
+
+      // ===== 10. AREA DEPAN KANTOR: PILAR + PINTU DEPAN + LAMPU TEMBOK =====
+      // Pintu kaca ganda depan kantor (sejajar jalan setapak tengah x: 0.47..0.53)
+      this._box(0.468, 0.890, 0.475, 0.902, 2.25, '#1e293b', 0);
+      this._box(0.525, 0.890, 0.532, 0.902, 2.25, '#1e293b', 0);
+      this._box(0.468, 0.890, 0.532, 0.904, 0.14, '#1e293b', 2.25);
+      // Daun pintu kaca kiri & kanan + gagang pintu emas
+      this._box(0.476, 0.894, 0.499, 0.899, 2.20, '#bae6fd', 0.02, { mat: { transparent: true, opacity: 0.38 }, cast: false, outline: false });
+      this._box(0.501, 0.894, 0.524, 0.899, 2.20, '#bae6fd', 0.02, { mat: { transparent: true, opacity: 0.38 }, cast: false, outline: false });
+      this._box(0.494, 0.898, 0.497, 0.906, 0.35, '#fbbf24', 0.95, { outline: false });
+      this._box(0.503, 0.898, 0.506, 0.906, 0.35, '#fbbf24', 0.95, { outline: false });
+      // Kanopi teras pintu depan
+      this._box(0.455, 0.892, 0.545, 0.945, 0.14, '#2b2540', 2.38);
+
+      // Pilar kecil & Lampu Tembok di sepanjang bagian depan kantor
+      [0.14, 0.32, 0.455, 0.545, 0.69, 0.84].forEach(lx => {
+        this._box(lx - 0.009, 0.888, lx + 0.009, 0.902, 2.3, '#e8d8c3', 0);
+        this._wallLamp(lx, 0.905, 1.72);
+      });
+
+      // ===== 11. EKSTERIOR BANGUNAN UTUH (MUNCUL OTOMATIS SAAT ZOOM JAUH) =====
+      this._buildExteriorShell();
+    }
+
+    _buildExteriorShell() {
+      const T = window.THREE;
+      this._exteriorGroup = new T.Group();
+      this._extMats = [];
+      const addExtBox = (x1, y1, x2, y2, h, color, yBase, opt = {}) => {
+        const w = Math.max(0.06, (x2 - x1) * WORLD_W);
+        const d = Math.max(0.06, (y2 - y1) * WORLD_D);
+        const geo = new T.BoxGeometry(w, h, d);
+        const baseOp = opt.opacity !== undefined ? opt.opacity : 1;
+        const mat = new T.MeshLambertMaterial({ color, transparent: true, opacity: 0, ...(opt.mat || {}) });
+        mat.userData.baseOpacity = baseOp;
+        this._extMats.push(mat);
+        const m = new T.Mesh(geo, mat);
+        m.position.set(toX((x1 + x2) / 2), yBase + h / 2, toZ((y1 + y2) / 2));
+        this._exteriorGroup.add(m);
+        return m;
+      };
+
+      // Dinding kaca depan kiri & kanan pintu (menutupi tampak depan saat zoom jauh)
+      addExtBox(0.068, 0.892, 0.468, 0.900, 2.55, '#bae6fd', 0.05, { opacity: 0.42 });
+      addExtBox(0.532, 0.892, 0.858, 0.900, 2.55, '#bae6fd', 0.05, { opacity: 0.42 });
+      // Bingkai atas & bawah kaca depan
+      addExtBox(0.05, 0.888, 0.865, 0.906, 0.24, '#1f1a2e', 2.52, { opacity: 1 });
+      addExtBox(0.05, 0.888, 0.468, 0.904, 0.22, '#d8c3a5', 0, { opacity: 1 });
+      addExtBox(0.532, 0.888, 0.865, 0.904, 0.22, '#d8c3a5', 0, { opacity: 1 });
+
+      // Atap bangunan modern (menutupi ruang kantor, membiarkan kolam renang tetap terbuka di kanan)
+      addExtBox(0.045, 0.115, 0.875, 0.908, 0.28, '#f1e7d8', 2.68, { opacity: 1 });
+      addExtBox(0.875, 0.115, 0.975, 0.565, 0.28, '#f1e7d8', 2.68, { opacity: 1 });
+      // List atap (parapet) bergaya modern
+      addExtBox(0.045, 0.895, 0.875, 0.912, 0.42, '#3b3454', 2.94, { opacity: 1 });
+      // Skylight kaca di tengah atap
+      addExtBox(0.32, 0.30, 0.68, 0.68, 0.08, '#93c5fd', 2.96, { opacity: 0.55 });
+      // Papan nama "KANTOR AI STUDIO" di atas kanopi depan
+      addExtBox(0.35, 0.905, 0.65, 0.922, 0.72, '#ffffff', 2.86, { opacity: 1, mat: { map: makeSignTex() } });
+
+      this._exteriorGroup.visible = false;
+      this.scene.add(this._exteriorGroup);
     }
 
     _initChars() {
@@ -863,7 +1079,7 @@
       Object.entries(CAST).forEach(([id, p], i) => {
         const sheet = buildChibiSpriteSheet(p);
         const tex = new T.CanvasTexture(sheet);
-        tex.repeat.set(0.25, 1);
+        tex.repeat.set(1 / 6, 1);
         const mat = new T.SpriteMaterial({ map: tex, transparent: true });
         const sprite = new T.Sprite(mat);
         sprite.scale.set(1.9, 2.22, 1);
@@ -879,7 +1095,7 @@
         this.a[id] = {
           ...p, id, idx: i,
           x: spot.x, y: spot.y,
-          path: [], busy: 0, praying: 0, txt: '',
+          path: [], busy: 0, praying: 0, swimming: 0, pendingSwim: null, txt: '',
           wait: 90 + i * 55, facing: 1,
           sprite, tex, ring
         };
@@ -936,7 +1152,7 @@
       if (curName) {
         Object.values(this.a).forEach(a => {
           if (!a.busy && !a.praying) {
-            a.praying = 1;
+            a.praying = 1; a.swimming = 0; a.pendingSwim = null;
             const shaf = MUSALA_SHAF[a.idx % MUSALA_SHAF.length];
             a.path = findPath(a.x, a.y, shaf.x, shaf.y);
           }
@@ -950,7 +1166,7 @@
 
     work(id, t) {
       const a = this.a[id]; if (!a) return;
-      a.busy = 1; a.praying = 0; a.txt = t || '';
+      a.busy = 1; a.praying = 0; a.swimming = 0; a.pendingSwim = null; a.txt = t || '';
       a.path = findPath(a.x, a.y, a.w[0], a.w[1]);
     }
 
@@ -980,7 +1196,9 @@
     _drawOverlay() {
       const g = this.og, W = this._vw, H = this._vh;
       g.clearRect(0, 0, W, H);
+      const hideInterior = this._extAlpha > 0.65;
 
+      if (!hideInterior) {
       g.font = 'bold 10px system-ui, sans-serif'; g.textAlign = 'center';
       ROOM_LABELS.forEach(r => {
         const p = this._project(toX(r.x), 0.1, toZ(r.y));
@@ -994,7 +1212,7 @@
       Object.values(this.a).forEach(a => {
         const head = this._project(toX(a.x), 2.38, toZ(a.y));
         if (!head.visible) return;
-        const showBubble = a.txt || a.busy || (a.praying && this.activePrayer);
+        const showBubble = a.txt || a.busy || (a.praying && this.activePrayer) || a.swimming;
         if (!showBubble) {
           g.font = 'bold 10px system-ui, sans-serif'; g.textAlign = 'center';
           const tw = g.measureText(a.n).width + 10;
@@ -1003,9 +1221,14 @@
           g.fillStyle = '#2b2540'; g.fillText(a.n, head.x, head.y + 2.5);
           return;
         }
-        const line2 = (a.txt || a.busy)
-          ? a.txt
-          : (a.path.length ? `Ke Musala (${this.activePrayer.name})` : `Sholat ${this.activePrayer.name} \u{1F54C}`);
+        let line2 = a.txt;
+        if (!a.txt && !a.busy) {
+          if (a.praying && this.activePrayer) {
+            line2 = a.path.length ? `Ke Musala (${this.activePrayer.name})` : `Sholat ${this.activePrayer.name} \u{1F54C}`;
+          } else if (a.swimming) {
+            line2 = a._drinking ? 'Minum di kolam \u{1F379}' : 'Berenang santai \u{1F3CA}';
+          }
+        }
 
         g.font = 'bold 11px system-ui, sans-serif'; const nw = g.measureText(a.n).width + 18;
         g.font = '11px system-ui, sans-serif'; const tw = line2 ? g.measureText(line2).width : 0;
@@ -1021,6 +1244,7 @@
         g.fillText(a.n, bx + 18, by + 13.5);
         if (line2) { g.fillStyle = '#475569'; g.font = '11px system-ui, sans-serif'; g.fillText(line2, bx + 9, by + 28); }
       });
+      }
 
       if (this._clockLabel) {
         g.font = 'bold 11.5px system-ui, sans-serif';
@@ -1084,32 +1308,82 @@
       this._updateDayNight();
       if (this.controls) this.controls.update();
 
+      // Zoom jauh -> munculkan bangunan utuh (atap + kaca depan + papan nama)
+      if (this._exteriorGroup && this.controls) {
+        const dist = this.camera.position.distanceTo(this.controls.target);
+        const targetExt = dist > 34 ? 1 : 0;
+        this._extAlpha += (targetExt - this._extAlpha) * 0.1;
+        this._exteriorGroup.visible = this._extAlpha > 0.02;
+        if (this._exteriorGroup.visible) {
+          this._extMats.forEach(m => { m.opacity = m.userData.baseOpacity * this._extAlpha; });
+        }
+      }
+
+      // Animasi mobil di jalan raya
+      this._cars.forEach(c => {
+        c.g.position.x += c.speed;
+        if (c.g.position.x > 46) c.g.position.x = -46;
+        if (c.g.position.x < -46) c.g.position.x = 46;
+      });
+
       if (this._waterTex) this._waterTex.offset.y = (t * 0.00018) % 1;
       if (this._buoy) this._buoy.position.y = 0.18 + Math.sin(t * 0.003) * 0.04;
 
       const speed = this.walkSpeed;
-      Object.values(this.a).forEach(a => {
+      const chars = Object.values(this.a);
+      const swimmersCount = chars.filter(c => c.swimming || c.pendingSwim).length;
+
+      chars.forEach(a => {
         if (a.path.length) {
           const nxt = a.path[0];
           const dx = nxt.x - a.x, dy = nxt.y - a.y, dist = Math.hypot(dx, dy);
           if (Math.abs(dx) > 0.0008) a.facing = dx >= 0 ? 1 : -1;
           if (dist <= speed * 1.25) { a.x = nxt.x; a.y = nxt.y; a.path.shift(); }
           else { a.x += (dx / dist) * speed; a.y += (dy / dist) * speed; }
+        } else if (a.pendingSwim && !a.busy && !a.praying) {
+          // Sampai di pinggir kolam -> langsung masuk ke air berenang
+          a.path = [{ x: a.pendingSwim.x, y: a.pendingSwim.y }];
+          a.swimming = 1;
+          a.pendingSwim = null;
+          a.wait = 420 + Math.random() * 480;
         } else if (!a.busy && !a.praying) {
           if (--a.wait < 0) {
-            const spot = REST_SPOTS[(Math.random() * REST_SPOTS.length) | 0];
-            a.path = findPath(a.x, a.y, spot.x, spot.y);
-            a.wait = 280 + Math.random() * 420;
+            if (a.swimming) {
+              // Selesai berenang -> keluar ke deck kolam lalu jalan ke ruangan lain
+              a.swimming = 0;
+              const spot = REST_SPOTS[(Math.random() * REST_SPOTS.length) | 0];
+              a.path = [{ x: POOL_ENTRY.x, y: POOL_ENTRY.y }, ...findPath(POOL_ENTRY.x, POOL_ENTRY.y, spot.x, spot.y)];
+              a.wait = 280 + Math.random() * 420;
+            } else if (swimmersCount < 3 && Math.random() < 0.28) {
+              // 28% kesempatan karakter nganggur pergi berenang (maks 3 orang di kolam)
+              const sw = SWIM_SPOTS[(Math.random() * SWIM_SPOTS.length) | 0];
+              a.pendingSwim = sw;
+              a.path = findPath(a.x, a.y, POOL_ENTRY.x, POOL_ENTRY.y);
+            } else {
+              const spot = REST_SPOTS[(Math.random() * REST_SPOTS.length) | 0];
+              a.path = findPath(a.x, a.y, spot.x, spot.y);
+              a.wait = 280 + Math.random() * 420;
+            }
           }
         }
 
         const moving = a.path.length > 0;
         let frame = 0;
-        if (moving) frame = ((t / 210) | 0) % 2 ? 1 : 2;
-        else if (a.busy) frame = ((t / 280) | 0) % 2 ? 3 : 0;
+        let yPos = 1.12;
+        if (a.swimming) {
+          // Bergantian berenang santai (frame 4) dan minum di kolam (frame 5)
+          const drinkPhase = Math.sin(t * 0.0011 + a.idx * 2.1) > 0.25;
+          a._drinking = drinkPhase;
+          frame = drinkPhase ? 5 : 4;
+          yPos = 0.78 + Math.sin(t * 0.004 + a.idx) * 0.06;
+        } else if (moving) {
+          frame = ((t / 210) | 0) % 2 ? 1 : 2;
+        } else if (a.busy) {
+          frame = ((t / 280) | 0) % 2 ? 3 : 0;
+        }
 
-        a.tex.offset.x = frame * 0.25;
-        a.sprite.position.set(toX(a.x), 1.12, toZ(a.y));
+        a.tex.offset.x = frame / 6;
+        a.sprite.position.set(toX(a.x), yPos, toZ(a.y));
         a.ring.visible = !!a.busy;
         if (a.busy) {
           const s = 1 + Math.sin(t / 220) * 0.08;
