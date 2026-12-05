@@ -7,7 +7,8 @@
    off.rest('ayi');
 
    Cara pakai gambar latar:
-   Simpan gambar kantor kosong di folder yang sama dengan nama "office-bg.jpg" (atau "office-bg.png").
+   Gambar kantor (denah 8 ruangan) disimpan di folder yang sama dengan nama "office-bg.jpg" (atau "office-bg.png").
+   Koordinat di bawah sudah disesuaikan dengan gambar office-bg.jpg yang disertakan.
    Opsional: simpan spritesheet karakter 4-frame horizontal di folder "sprites/<id>.png" (mis. sprites/allfin.png).
 */
 (() => {
@@ -17,7 +18,7 @@
   const REST_SPOTS = [
     // Ruang Santai
     { room: 'santai', x: 0.125, y: 0.745, doorX: 0.16 },
-    { room: 'santai', x: 0.185, y: 0.715, doorX: 0.16 },
+    { room: 'santai', x: 0.215, y: 0.765, doorX: 0.16 },
     { room: 'santai', x: 0.155, y: 0.825, doorX: 0.16 },
     // Ruang Game
     { room: 'game', x: 0.355, y: 0.725, doorX: 0.37 },
@@ -35,14 +36,14 @@
     { room: 'musala', x: 0.760, y: 0.835, doorX: 0.74 },
     // Kolam Renang
     { room: 'kolam', x: 0.915, y: 0.625, doorX: 0.89 },
-    { room: 'kolam', x: 0.945, y: 0.690, doorX: 0.89 }
+    { room: 'kolam', x: 0.955, y: 0.575, doorX: 0.89 }
   ];
 
   const CAST = {
-    allfin:  { n: 'Allfin',  col: '#2f6fed', hr: '#1e1e26', acc: 'tie',     dot: '#16a34a', w: [0.760, 0.315], doorX: 0.78 },
-    rida:    { n: 'Rida',    col: '#f59e0b', hr: '#4a2c18', acc: 'glasses', dot: '#16a34a', w: [0.835, 0.315], doorX: 0.80 },
-    sarmain: { n: 'Sarmain', col: '#8b5cf6', hr: '#5a3a1a', acc: 'beret',   dot: '#ef4444', w: [0.220, 0.345], doorX: 0.21 },
-    syifa:   { n: 'Syifa',   col: '#ec4899', hr: '#3b2314', acc: 'headset', dot: '#16a34a', hj: 1, w: [0.165, 0.335], doorX: 0.21 },
+    allfin:  { n: 'Allfin',  col: '#2f6fed', hr: '#1e1e26', acc: 'tie',     dot: '#16a34a', w: [0.745, 0.330], doorX: 0.78 },
+    rida:    { n: 'Rida',    col: '#f59e0b', hr: '#4a2c18', acc: 'glasses', dot: '#16a34a', w: [0.855, 0.330], doorX: 0.82 },
+    sarmain: { n: 'Sarmain', col: '#8b5cf6', hr: '#5a3a1a', acc: 'beret',   dot: '#ef4444', w: [0.235, 0.375], doorX: 0.21 },
+    syifa:   { n: 'Syifa',   col: '#ec4899', hr: '#3b2314', acc: 'headset', dot: '#16a34a', hj: 1, w: [0.130, 0.400], doorX: 0.21 },
     ayi:     { n: 'Ayi',     col: '#16a34a', hr: '#18181b', acc: 'pen',     dot: '#16a34a', w: [0.390, 0.255], doorX: 0.44 },
     ikhsan:  { n: 'Ikhsan',  col: '#0ea5e9', hr: '#1e1e26', acc: 'glasses', dot: '#ef4444', w: [0.382, 0.405], doorX: 0.44 },
     nurma:   { n: 'Nurma',   col: '#e8559b', hr: '#3b2314', acc: 'bag',     dot: '#ef4444', hj: 1, w: [0.495, 0.255], doorX: 0.50 },
@@ -297,6 +298,11 @@
     constructor(cv, opt = {}) {
       this.cv = cv;
       this.g = cv.getContext('2d');
+      // Koordinat logis 960x540; kanvas fisik dibuat lebih besar agar gambar latar tetap tajam
+      this.LW = 960;
+      this.LH = 540;
+      cv.width = 1600;
+      cv.height = 900;
       this.bg = null;
       this.bgReady = false;
       this.sprites = {};
@@ -530,8 +536,9 @@
 
     draw(t) {
       const g = this.g;
-      const W = this.cv.width;
-      const H = this.cv.height;
+      const W = this.LW;
+      const H = this.LH;
+      g.setTransform(this.cv.width / W, 0, 0, this.cv.height / H, 0, 0);
       g.clearRect(0, 0, W, H);
 
       // 1. Gambar latar kantor 3D
