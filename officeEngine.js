@@ -1,8 +1,4 @@
-/* officeEngine.js v6.1 - ALLZA STUDIO AI Full 3D (Rapi, Bersih, Tanpa Tumpang Tindih + Waktu Jakarta WIB + Lantai 2 Siap Pakai)
-   - Tata letak 8 ruangan Lantai 1 rapi & proporsional (Ruang Syuting terang, Ruang Kerja, Ruang Diskusi, Ruang Santai, Ruang Game, Ruang Ngopi, Mushola dengan tembok lengkap + mimbar + rak Al-Quran + ceramah Shubuh gantian, Kolam Renang berpagar privasi dengan karakter berenang & minum)
-   - Lantai 2 & tangga rapi + kasur tidur malam jam 22:00 + kafe luas Lantai 2 + meja naskah/video/dubbing
-   - Jam & jadwal sholat otomatis menggunakan zona waktu Jakarta (Asia/Jakarta, WIB)
-*/
+/* officeEngine.js v6.2 - ALLZA STUDIO AI Full 3D + Animasi Tidur Halus + Furnitur Kafe (PS & PC Gaming) + Layar Menyala Saat Dimainkan */
 (() => {
   const GW = 64, GH = 36;
   const WORLD_W = 32, WORLD_D = 18;
@@ -182,6 +178,13 @@
     { x: 0.770, y: 0.840, floor: 2 }
   ];
 
+  // Titik bermain PS & Komputer Gaming di area Kafe Lantai 2
+  const F2_GAMING_SPOTS = [
+    { x: 0.605, y: 0.665, floor: 2, rig: 'ps' },
+    { x: 0.695, y: 0.665, floor: 2, rig: 'pc1' },
+    { x: 0.785, y: 0.665, floor: 2, rig: 'pc2' }
+  ];
+
   const F2_BED_SPOTS = [
     { x: 0.110, y: 0.735, floor: 2 }, { x: 0.200, y: 0.735, floor: 2 },
     { x: 0.290, y: 0.735, floor: 2 }, { x: 0.380, y: 0.735, floor: 2 },
@@ -342,10 +345,19 @@
       }
 
       if (isSleep) {
-        g.fillStyle = '#6366f1'; g.strokeStyle = OUT; g.lineWidth = 2.4;
-        g.beginPath(); g.roundRect(-16, -24, 32, 16, 6); g.fill(); g.stroke();
-        g.fillStyle = '#fde047'; g.font = 'bold 12px system-ui, sans-serif';
-        g.fillText('Zzz', 14, -76);
+        g.fillStyle = '#ffffff'; g.strokeStyle = OUT; g.lineWidth = 2.2;
+        g.beginPath(); g.roundRect(-17, -44, 34, 10, 4); g.fill(); g.stroke();
+        g.fillStyle = '#4f46e5'; g.strokeStyle = OUT; g.lineWidth = 2.5;
+        g.beginPath(); g.roundRect(-18, -28, 36, 20, 7); g.fill(); g.stroke();
+        g.fillStyle = '#818cf8';
+        g.beginPath(); g.roundRect(-15, -26, 30, 5, 2); g.fill();
+        g.fillStyle = '#fde047'; g.strokeStyle = OUT; g.lineWidth = 1.6;
+        g.font = '900 11px system-ui, sans-serif';
+        g.strokeText('z', 14, -66); g.fillText('z', 14, -66);
+        g.font = '900 13px system-ui, sans-serif';
+        g.strokeText('Z', 19, -76); g.fillText('Z', 19, -76);
+        g.font = '900 15px system-ui, sans-serif';
+        g.strokeText('Z', 25, -88); g.fillText('Z', 25, -88);
       }
 
       if (isPreach) {
@@ -646,6 +658,7 @@
       this._signMesh = null;
       this._viewFloor = 1;
       this._isSleepingNight = false;
+      this._gamingScreens = [];
       this._shubuhPreacher = null;
       this._shubuhTopic = '';
       this._shubuhTopics = [
@@ -1325,13 +1338,35 @@
       addF2(0.425, 0.20, 0.505, 0.26, 0.10, '#e3be8e', 0.76);
       addF2(0.450, 0.21, 0.480, 0.24, 0.34, '#38bdf8', 0.86);
 
-      // Zona C: Kafe Luas Lantai 2
+      // Zona C: Kafe Luas Lantai 2 + Area Main PS & Komputer Gaming
       addF2(0.585, 0.57, 0.835, 0.62, 0.95, '#9c6644', 0);
       addF2(0.605, 0.575, 0.655, 0.615, 0.48, '#475569', 0.95);
       addF2(0.745, 0.575, 0.780, 0.590, 0.72, '#ffffff', 1.15, { mat: { map: makeMenuTex() }, outline: false });
       [[0.63, 0.72], [0.71, 0.72], [0.79, 0.72], [0.67, 0.81], [0.77, 0.81]].forEach(([cx, cy]) => {
         addF2(cx - 0.022, cy - 0.022, cx + 0.022, cy + 0.022, 0.08, '#deb887', 0.72);
         addF2(cx - 0.004, cy - 0.004, cx + 0.004, cy + 0.004, 0.72, '#7c5338', 0, { outline: false });
+      });
+
+      // Tempat Main PS (TV & konsol PS + kursi gaming)
+      addF2(0.585, 0.625, 0.625, 0.650, 0.46, '#27272a', 0);
+      addF2(0.592, 0.632, 0.618, 0.638, 0.42, '#111827', 0.46);
+      const psScreen = addF2(0.595, 0.634, 0.615, 0.637, 0.34, '#38bdf8', 0.50, {
+        cast: false, outline: false, mat: { emissive: new T.Color('#38bdf8'), emissiveIntensity: 0 }
+      });
+      this._gamingScreens.push({ rig: 'ps', mat: psScreen.material, color: '#38bdf8' });
+      addF2(0.595, 0.658, 0.615, 0.682, 0.42, '#2563eb', 0);
+
+      // Komputer Gaming 1 & 2 (Meja gaming + tower LED + monitor menyala saat dimainkan)
+      [[0.695, 'pc1', '#a855f7'], [0.785, 'pc2', '#22c55e']].forEach(([gx, rigId, ledCol]) => {
+        addF2(gx - 0.032, 0.620, gx + 0.032, 0.652, 0.08, '#1e293b', 0.74);
+        addF2(gx - 0.028, 0.624, gx + 0.028, 0.648, 0.74, '#334155', 0, { outline: false });
+        addF2(gx + 0.035, 0.622, gx + 0.047, 0.646, 0.52, '#0f172a', 0.74);
+        addF2(gx - 0.018, 0.626, gx + 0.018, 0.632, 0.44, '#090d16', 0.82);
+        const scr = addF2(gx - 0.015, 0.628, gx + 0.015, 0.630, 0.36, ledCol, 0.86, {
+          cast: false, outline: false, mat: { emissive: new T.Color(ledCol), emissiveIntensity: 0 }
+        });
+        this._gamingScreens.push({ rig: rigId, mat: scr.material, color: ledCol });
+        addF2(gx - 0.014, 0.656, gx + 0.014, 0.682, 0.46, '#1e1b2e', 0);
       });
 
       // Zona D: Area Tempat Tidur Malam (8 ranjang)
@@ -1415,7 +1450,7 @@
         this.a[id] = {
           ...p, id, idx: i,
           x: spot.x, y: spot.y,
-          floor: 1, path: [], busy: 0, praying: 0, swimming: 0, sleeping: 0, preaching: 0, pendingSwim: null, txt: '',
+          floor: 1, path: [], busy: 0, praying: 0, swimming: 0, sleeping: 0, preaching: 0, gamingRig: null, pendingSwim: null, pendingRig: null, txt: '',
           wait: 90 + i * 55, facing: 1,
           sprite, tex, ring
         };
@@ -1515,7 +1550,7 @@
       if (curName) {
         Object.values(this.a).forEach(a => {
           if (!a.busy && !a.praying) {
-            a.praying = 1; a.swimming = 0; a.sleeping = 0; a.pendingSwim = null;
+            a.praying = 1; a.swimming = 0; a.sleeping = 0; a.gamingRig = null; a.pendingSwim = null; a.pendingRig = null;
             if (isShubuh && a.id === this._shubuhPreacher) {
               a.preaching = 1;
               a.path = this._planMove(a, 0.702, 0.615, 1);
@@ -1545,7 +1580,7 @@
       if (sleepWindow) {
         Object.values(this.a).forEach(a => {
           if (!a.busy && !a.praying && !a.sleeping) {
-            a.sleeping = 1; a.swimming = 0; a.pendingSwim = null;
+            a.sleeping = 1; a.swimming = 0; a.gamingRig = null; a.pendingSwim = null; a.pendingRig = null;
             const bed = F2_BED_SPOTS[a.idx % F2_BED_SPOTS.length];
             a.path = this._planMove(a, bed.x, bed.y, 2);
           }
@@ -1607,7 +1642,7 @@
 
     work(id, t) {
       const a = this.a[id]; if (!a) return;
-      a.busy = 1; a.praying = 0; a.swimming = 0; a.sleeping = 0; a.preaching = 0; a.pendingSwim = null; a.txt = t || '';
+      a.busy = 1; a.praying = 0; a.swimming = 0; a.sleeping = 0; a.preaching = 0; a.gamingRig = null; a.pendingSwim = null; a.pendingRig = null; a.txt = t || '';
       const f2Spot = F2_WORK_SPOTS[id];
       if (f2Spot && Math.random() < 0.55) {
         a.path = this._planMove(a, f2Spot.x, f2Spot.y, 2);
@@ -1662,7 +1697,7 @@
           const baseY = (a.floor === 2 ? FLOOR2_Y : 0) + 2.38;
           const head = this._project(toX(a.x), baseY, toZ(a.y));
           if (!head.visible) return;
-          const showBubble = a.txt || a.busy || (a.praying && this.activePrayer) || a.swimming || a.sleeping;
+          const showBubble = a.txt || a.busy || (a.praying && this.activePrayer) || a.swimming || a.sleeping || a.gamingRig;
           if (!showBubble) {
             g.font = 'bold 10px system-ui, sans-serif'; g.textAlign = 'center';
             const tw = g.measureText(a.n).width + 10;
@@ -1682,6 +1717,9 @@
               }
             } else if (a.swimming) {
               line2 = a._drinking ? 'Minum di kolam \u{1F379}' : 'Berenang santai \u{1F3CA}';
+            } else if (a.gamingRig) {
+              const gLabel = a.gamingRig === 'ps' ? 'Main PS di Kafe \u{1F3AE}' : 'Main PC Gaming di Kafe \u{1F5A5}\uFE0F';
+              line2 = a.path.length ? 'Menuju area gaming Lt.2' : gLabel;
             } else if (a.sleeping) {
               line2 = a.path.length ? 'Menuju kamar tidur Lt.2' : 'Tidur lelap (22:00) \u{1F634}';
             }
@@ -1802,7 +1840,7 @@
           if (nxt.floor) a.floor = nxt.floor;
           const dx = nxt.x - a.x, dy = nxt.y - a.y, dist = Math.hypot(dx, dy);
           if (Math.abs(dx) > 0.0008) a.facing = dx >= 0 ? 1 : -1;
-          if (dist <= speed * 1.25) { a.x = nxt.x; a.y = nxt.y; a.path.shift(); }
+          if (dist <= speed * 1.25) { a.x = nxt.x; a.y = nxt.y; a.path.shift(); if (!a.path.length && a.pendingRig) a.pendingRig = null; }
           else { a.x += (dx / dist) * speed; a.y += (dy / dist) * speed; }
         } else if (a.pendingSwim && !a.busy && !a.praying && !a.sleeping) {
           a.path = [{ x: a.pendingSwim.x, y: a.pendingSwim.y, floor: 1 }];
@@ -1820,11 +1858,27 @@
               const sw = SWIM_SPOTS[(Math.random() * SWIM_SPOTS.length) | 0];
               a.pendingSwim = sw;
               a.path = this._planMove(a, POOL_ENTRY.x, POOL_ENTRY.y, 1);
+            } else if (!a.gamingRig && Math.random() < 0.28) {
+              const busyRigs = new Set(chars.map(c => c.gamingRig || (c.pendingRig && c.pendingRig.rig)).filter(Boolean));
+              const freeRigs = F2_GAMING_SPOTS.filter(g => !busyRigs.has(g.rig));
+              if (freeRigs.length) {
+                const pickG = freeRigs[(Math.random() * freeRigs.length) | 0];
+                a.pendingRig = pickG;
+                a.gamingRig = pickG.rig;
+                a.path = this._planMove(a, pickG.x, pickG.y, 2);
+                a.wait = 450 + Math.random() * 450;
+              } else {
+                const cSpot = F2_CAFE_SPOTS[(Math.random() * F2_CAFE_SPOTS.length) | 0];
+                a.path = this._planMove(a, cSpot.x, cSpot.y, 2);
+                a.wait = 300 + Math.random() * 400;
+              }
             } else if (Math.random() < 0.35) {
+              a.gamingRig = null; a.pendingRig = null;
               const cSpot = F2_CAFE_SPOTS[(Math.random() * F2_CAFE_SPOTS.length) | 0];
               a.path = this._planMove(a, cSpot.x, cSpot.y, 2);
               a.wait = 300 + Math.random() * 400;
             } else {
+              a.gamingRig = null; a.pendingRig = null;
               const spot = REST_SPOTS[(Math.random() * REST_SPOTS.length) | 0];
               a.path = this._planMove(a, spot.x, spot.y, 1);
               a.wait = 280 + Math.random() * 420;
@@ -1843,7 +1897,7 @@
           yPos = floorBase + 0.78 + Math.sin(t * 0.004 + a.idx) * 0.06;
         } else if (a.sleeping && !moving) {
           frame = 6;
-          yPos = floorBase + 0.68;
+          yPos = floorBase + 0.66 + Math.sin(t * 0.0022 + a.idx) * 0.025;
         } else if (a.preaching && !moving) {
           frame = ((t / 320) | 0) % 2 ? 7 : 3;
           yPos = floorBase + 1.12;
@@ -1864,6 +1918,23 @@
           a.ring.position.set(toX(a.x), floorBase + 0.05, toZ(a.y));
         }
       });
+
+      // Nyalakan layar PS & PC Gaming saat ada karakter yang sedang bermain
+      if (this._gamingScreens && this._gamingScreens.length) {
+        const playingSet = new Set();
+        chars.forEach(c => {
+          if (c.gamingRig && !c.busy && !c.praying && !c.sleeping) {
+            playingSet.add(c.gamingRig);
+          } else {
+            c.gamingRig = null;
+          }
+        });
+        this._gamingScreens.forEach(sc => {
+          const active = playingSet.has(sc.rig);
+          const pulse = active ? (1.15 + 0.35 * Math.sin(t * 0.008)) : 0;
+          sc.mat.emissiveIntensity += (pulse - sc.mat.emissiveIntensity) * 0.14;
+        });
+      }
 
       this.renderer.render(this.scene, this.camera);
       this._drawOverlay();
