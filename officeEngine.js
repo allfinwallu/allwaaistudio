@@ -1,4 +1,4 @@
-/* officeEngine.js v6.2 - ALLZA STUDIO AI Full 3D + Animasi Tidur Halus + Furnitur Kafe (PS & PC Gaming) + Layar Menyala Saat Dimainkan */
+/* officeEngine.js v6.3 - ALLZA STUDIO AI Full 3D (Tidur Pas di Atas Kasur + PS & PC Gaming Terlihat Jelas di Kafe Lt.2 + Lubang Tangga Lantai 1-2 + Zoom Full) */
 (() => {
   const GW = 64, GH = 36;
   const WORLD_W = 32, WORLD_D = 18;
@@ -345,19 +345,21 @@
       }
 
       if (isSleep) {
-        g.fillStyle = '#ffffff'; g.strokeStyle = OUT; g.lineWidth = 2.2;
-        g.beginPath(); g.roundRect(-17, -44, 34, 10, 4); g.fill(); g.stroke();
-        g.fillStyle = '#4f46e5'; g.strokeStyle = OUT; g.lineWidth = 2.5;
-        g.beginPath(); g.roundRect(-18, -28, 36, 20, 7); g.fill(); g.stroke();
-        g.fillStyle = '#818cf8';
-        g.beginPath(); g.roundRect(-15, -26, 30, 5, 2); g.fill();
-        g.fillStyle = '#fde047'; g.strokeStyle = OUT; g.lineWidth = 1.6;
-        g.font = '900 11px system-ui, sans-serif';
-        g.strokeText('z', 14, -66); g.fillText('z', 14, -66);
-        g.font = '900 13px system-ui, sans-serif';
-        g.strokeText('Z', 19, -76); g.fillText('Z', 19, -76);
-        g.font = '900 15px system-ui, sans-serif';
-        g.strokeText('Z', 25, -88); g.fillText('Z', 25, -88);
+        // Bantal putih + selimut tidur rapi di atas kasur
+        g.fillStyle = '#ffffff'; g.strokeStyle = OUT; g.lineWidth = 2.4;
+        g.beginPath(); g.roundRect(-24, -46, 22, 12, 5); g.fill(); g.stroke();
+        g.fillStyle = '#4f46e5'; g.strokeStyle = OUT; g.lineWidth = 2.6;
+        g.beginPath(); g.roundRect(-12, -32, 38, 22, 7); g.fill(); g.stroke();
+        g.fillStyle = '#93c5fd';
+        g.beginPath(); g.roundRect(-9, -29, 32, 6, 3); g.fill();
+        // Gelembung tidur Zzz di atas kepala
+        g.fillStyle = '#fde047'; g.strokeStyle = OUT; g.lineWidth = 1.8;
+        g.font = '900 12px system-ui, sans-serif';
+        g.strokeText('z', 12, -70); g.fillText('z', 12, -70);
+        g.font = '900 14px system-ui, sans-serif';
+        g.strokeText('Z', 18, -81); g.fillText('Z', 18, -81);
+        g.font = '900 16px system-ui, sans-serif';
+        g.strokeText('Z', 25, -94); g.fillText('Z', 25, -94);
       }
 
       if (isPreach) {
@@ -838,8 +840,8 @@
         this.controls.enableDamping = true;
         this.controls.dampingFactor = 0.08;
         this.controls.maxPolarAngle = Math.PI / 2.18;
-        this.controls.minDistance = 9;
-        this.controls.maxDistance = 68;
+        this.controls.minDistance = 3.5;
+        this.controls.maxDistance = 85;
         this.controls.target.set(0.4, 0.5, 0.3);
         if (T.MOUSE) {
           this.controls.mouseButtons = { LEFT: T.MOUSE.ROTATE, MIDDLE: T.MOUSE.DOLLY, RIGHT: T.MOUSE.PAN };
@@ -1300,14 +1302,25 @@
         return this._addBoxTo(this._f2Group, x1, y1, x2, y2, h, color, FLOOR2_Y + yRel, opt);
       };
 
-      const f2Floor = new T.Mesh(
-        new T.PlaneGeometry(WORLD_W * 0.82, WORLD_D * 0.77),
-        new T.MeshLambertMaterial({ map: makeWoodFloorTex() })
-      );
-      f2Floor.rotation.x = -Math.PI / 2;
-      f2Floor.position.set(toX(0.465), FLOOR2_Y + 0.02, toZ(0.51));
-      f2Floor.receiveShadow = true;
-      this._f2Group.add(f2Floor);
+      // Lantai kayu Lantai 2 dibuat terbagi mengelilingi lubang tangga (x: 0.268..0.306, y: 0.42..0.55)
+      const f2WoodMat = new T.MeshLambertMaterial({ map: makeWoodFloorTex() });
+      const addF2Slab = (sx1, sy1, sx2, sy2) => {
+        const w = Math.max(0.1, (sx2 - sx1) * WORLD_W);
+        const d = Math.max(0.1, (sy2 - sy1) * WORLD_D);
+        const p = new T.Mesh(new T.PlaneGeometry(w, d), f2WoodMat);
+        p.rotation.x = -Math.PI / 2;
+        p.position.set(toX((sx1 + sx2) / 2), FLOOR2_Y + 0.02, toZ((sy1 + sy2) / 2));
+        p.receiveShadow = true;
+        this._f2Group.add(p);
+      };
+      addF2Slab(0.065, 0.145, 0.268, 0.885); // Kiri lubang tangga
+      addF2Slab(0.306, 0.145, 0.860, 0.885); // Kanan lubang tangga
+      addF2Slab(0.268, 0.145, 0.306, 0.420); // Belakang lubang tangga
+      addF2Slab(0.268, 0.550, 0.306, 0.885); // Depan lubang tangga
+      // Bingkai pembatas lubang tangga agar lubang terlihat jelas dari atas & bawah
+      addF2(0.266, 0.420, 0.272, 0.550, 0.28, '#3b2516', -0.10);
+      addF2(0.302, 0.420, 0.308, 0.550, 0.28, '#3b2516', -0.10);
+      addF2(0.266, 0.420, 0.308, 0.426, 0.28, '#3b2516', -0.10);
 
       const cafeFloor = new T.Mesh(
         new T.PlaneGeometry(WORLD_W * 0.30, WORLD_D * 0.34),
@@ -1347,26 +1360,28 @@
         addF2(cx - 0.004, cy - 0.004, cx + 0.004, cy + 0.004, 0.72, '#7c5338', 0, { outline: false });
       });
 
-      // Tempat Main PS (TV & konsol PS + kursi gaming)
-      addF2(0.585, 0.625, 0.625, 0.650, 0.46, '#27272a', 0);
-      addF2(0.592, 0.632, 0.618, 0.638, 0.42, '#111827', 0.46);
-      const psScreen = addF2(0.595, 0.634, 0.615, 0.637, 0.34, '#38bdf8', 0.50, {
-        cast: false, outline: false, mat: { emissive: new T.Color('#38bdf8'), emissiveIntensity: 0 }
+      // Tempat Main PS (Rak TV besar + konsol PS + layar TV menyala + kursi gaming)
+      addF2(0.578, 0.622, 0.635, 0.652, 0.52, '#1e293b', 0);
+      addF2(0.585, 0.630, 0.628, 0.640, 0.72, '#0f172a', 0.52);
+      const psScreen = addF2(0.589, 0.632, 0.624, 0.637, 0.58, '#38bdf8', 0.59, {
+        cast: false, outline: false, mat: { emissive: new T.Color('#38bdf8'), emissiveIntensity: 0.45 }
       });
       this._gamingScreens.push({ rig: 'ps', mat: psScreen.material, color: '#38bdf8' });
-      addF2(0.595, 0.658, 0.615, 0.682, 0.42, '#2563eb', 0);
+      addF2(0.592, 0.658, 0.620, 0.686, 0.48, '#2563eb', 0);
 
-      // Komputer Gaming 1 & 2 (Meja gaming + tower LED + monitor menyala saat dimainkan)
-      [[0.695, 'pc1', '#a855f7'], [0.785, 'pc2', '#22c55e']].forEach(([gx, rigId, ledCol]) => {
-        addF2(gx - 0.032, 0.620, gx + 0.032, 0.652, 0.08, '#1e293b', 0.74);
-        addF2(gx - 0.028, 0.624, gx + 0.028, 0.648, 0.74, '#334155', 0, { outline: false });
-        addF2(gx + 0.035, 0.622, gx + 0.047, 0.646, 0.52, '#0f172a', 0.74);
-        addF2(gx - 0.018, 0.626, gx + 0.018, 0.632, 0.44, '#090d16', 0.82);
-        const scr = addF2(gx - 0.015, 0.628, gx + 0.015, 0.630, 0.36, ledCol, 0.86, {
-          cast: false, outline: false, mat: { emissive: new T.Color(ledCol), emissiveIntensity: 0 }
+      // Komputer Gaming 1 & 2 (Meja gaming lebar + tower RGB + monitor besar menyala)
+      [[0.695, 'pc1', '#c084fc'], [0.785, 'pc2', '#4ade80']].forEach(([gx, rigId, ledCol]) => {
+        addF2(gx - 0.036, 0.620, gx + 0.036, 0.654, 0.10, '#1e293b', 0.74);
+        addF2(gx - 0.032, 0.624, gx + 0.032, 0.650, 0.74, '#334155', 0, { outline: false });
+        // Tower PC RGB
+        addF2(gx + 0.038, 0.622, gx + 0.052, 0.648, 0.62, ledCol, 0.84);
+        // Monitor gaming besar
+        addF2(gx - 0.024, 0.626, gx + 0.024, 0.633, 0.62, '#090d16', 0.84);
+        const scr = addF2(gx - 0.020, 0.628, gx + 0.020, 0.631, 0.50, ledCol, 0.90, {
+          cast: false, outline: false, mat: { emissive: new T.Color(ledCol), emissiveIntensity: 0.45 }
         });
         this._gamingScreens.push({ rig: rigId, mat: scr.material, color: ledCol });
-        addF2(gx - 0.014, 0.656, gx + 0.014, 0.682, 0.46, '#1e1b2e', 0);
+        addF2(gx - 0.016, 0.658, gx + 0.016, 0.686, 0.50, '#1e1b2e', 0);
       });
 
       // Zona D: Area Tempat Tidur Malam (8 ranjang)
@@ -1897,7 +1912,8 @@
           yPos = floorBase + 0.78 + Math.sin(t * 0.004 + a.idx) * 0.06;
         } else if (a.sleeping && !moving) {
           frame = 6;
-          yPos = floorBase + 0.66 + Math.sin(t * 0.0022 + a.idx) * 0.025;
+          // Permukaan kasur di Lt.2 ada di FLOOR2_Y + 0.52; atur tinggi sprite agar pas berbaring di atas kasur
+          yPos = floorBase + 1.38 + Math.sin(t * 0.0022 + a.idx) * 0.018;
         } else if (a.preaching && !moving) {
           frame = ((t / 320) | 0) % 2 ? 7 : 3;
           yPos = floorBase + 1.12;
