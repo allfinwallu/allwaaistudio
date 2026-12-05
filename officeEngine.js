@@ -1,10 +1,4 @@
-/* officeEngine.js v5.8 - ALLZA STUDIO AI Full 3D HD + Papan Nama List Hitam Tegas
-   Tetap ringan untuk HP/iPad (low-poly, shadowMap 1024, tekstur 256px) & 100% kompatibel dengan index.html v5.0:
-   - Putar 360° & Zoom (OrbitControls)
-   - 8 Ruangan detail bergaya kartun 3D ber-outline tegas mirip ilustrasi
-   - 9 Karyawan Chibi Spritesheet + Grid A* Pathfinding (anti tembus tembok/furnitur)
-   - Jadwal Sholat Realtime WIB (otomatis ke Musala) + kecepatan jalan santai
-*/
+/* officeEngine.js v6.0 - ALLZA STUDIO AI Full 3D 2-Lantai + Tangga & Lantai 2 Aktif + Mushola Mimbar/Rak Al-Quran/Ceramah Shubuh + Studio Terang + Kafe & Tempat Tidur Jam 22:00 */
 (() => {
   const GW = 64, GH = 36;
   const WORLD_W = 32, WORLD_D = 18;
@@ -127,6 +121,38 @@
   ];
   const POOL_ENTRY = { x: 0.915, y: 0.605 };
 
+  // Konstanta Lantai 2 & Tangga
+  const FLOOR2_Y = 3.70;
+  const STAIR_BOTTOM = { x: 0.285, y: 0.510, floor: 1 };
+  const STAIR_TOP    = { x: 0.285, y: 0.455, floor: 2 };
+
+  // Titik kerja & istirahat di Lantai 2 (koordinat normalisasi 0..1, floor: 2)
+  const F2_WORK_SPOTS = {
+    ayi:     { x: 0.365, y: 0.240, floor: 2 }, // Menyusun naskah narasi di Lantai 2
+    bima:    { x: 0.465, y: 0.240, floor: 2 }, // Generate video di Lantai 2
+    syifa:   { x: 0.215, y: 0.265, floor: 2 }, // Tempat dubbing suara di Lantai 2
+    sarmain: { x: 0.165, y: 0.265, floor: 2 }  // Dubbing / arah vokal di Lantai 2
+  };
+
+  const F2_CAFE_SPOTS = [
+    { x: 0.630, y: 0.720, floor: 2 },
+    { x: 0.690, y: 0.720, floor: 2 },
+    { x: 0.750, y: 0.720, floor: 2 },
+    { x: 0.650, y: 0.810, floor: 2 },
+    { x: 0.730, y: 0.810, floor: 2 }
+  ];
+
+  const F2_BED_SPOTS = [
+    { x: 0.145, y: 0.715, floor: 2 },
+    { x: 0.235, y: 0.715, floor: 2 },
+    { x: 0.325, y: 0.715, floor: 2 },
+    { x: 0.415, y: 0.715, floor: 2 },
+    { x: 0.145, y: 0.825, floor: 2 },
+    { x: 0.235, y: 0.825, floor: 2 },
+    { x: 0.325, y: 0.825, floor: 2 },
+    { x: 0.415, y: 0.825, floor: 2 }
+  ];
+
   const CAST = {
     allfin:  { n: 'Allfin',  col: '#2f6fed', hr: '#1e1e26', acc: 'tie',     dot: '#16a34a', w: [0.740, 0.315] },
     rida:    { n: 'Rida',    col: '#f59e0b', hr: '#4a2c18', acc: 'glasses', dot: '#16a34a', w: [0.875, 0.315] },
@@ -150,18 +176,20 @@
   function buildChibiSpriteSheet(cfg) {
     const FW = 96, FH = 112;
     const cv = document.createElement('canvas');
-    cv.width = FW * 6; cv.height = FH;
+    cv.width = FW * 8; cv.height = FH;
     const g = cv.getContext('2d');
     const SK = '#f7cba4', SK_SH = '#e2ae82', OUT = '#1f1a2e';
 
-    for (let frame = 0; frame < 6; frame++) {
-      const isSwim = frame >= 4;
+    for (let frame = 0; frame < 8; frame++) {
+      const isSwim = frame === 4 || frame === 5;
       const isDrink = frame === 5;
+      const isSleep = frame === 6;
+      const isPreach = frame === 7;
       g.save();
       g.translate(frame * FW + FW / 2, FH - 14);
       const walkL = frame === 1 ? 1 : frame === 2 ? -1 : 0;
-      const bob = frame === 1 || frame === 2 ? -3 : frame === 3 ? -1 : (isSwim ? 8 : 0);
-      const armWork = frame === 3 ? -7 : (isDrink ? -12 : 0);
+      const bob = frame === 1 || frame === 2 ? -3 : frame === 3 ? -1 : (isSwim ? 8 : (isSleep ? 14 : 0));
+      const armWork = frame === 3 ? -7 : (isDrink ? -12 : (isPreach ? -14 : 0));
 
       if (!isSwim) {
         g.fillStyle = 'rgba(20, 15, 35, 0.26)';
@@ -275,10 +303,25 @@
           g.fillStyle = '#fb923c'; g.strokeStyle = OUT; g.lineWidth = 2.2;
           g.beginPath(); g.roundRect(14, -44, 11, 14, 3); g.fill(); g.stroke();
           g.fillStyle = '#fff'; g.fillRect(14, -44, 11, 3.5);
-          // Sedotan merah miring ke mulut
           g.strokeStyle = '#ef4444'; g.lineWidth = 2.4;
           g.beginPath(); g.moveTo(19, -44); g.lineTo(14, -52); g.lineTo(7, -51); g.stroke();
         }
+      }
+
+      if (isSleep) {
+        // Selimut hangat & tanda "Zzz" saat tidur malam jam 10
+        g.fillStyle = '#6366f1'; g.strokeStyle = OUT; g.lineWidth = 2.4;
+        g.beginPath(); g.roundRect(-16, -24, 32, 16, 6); g.fill(); g.stroke();
+        g.fillStyle = '#fde047'; g.font = 'bold 12px system-ui, sans-serif';
+        g.fillText('Zzz', 14, -76);
+      }
+
+      if (isPreach) {
+        // Mikrofon berdiri / genggam saat ceramah Shubuh
+        g.strokeStyle = '#334155'; g.lineWidth = 2.5;
+        g.beginPath(); g.moveTo(16, -24); g.lineTo(16, -46); g.stroke();
+        g.fillStyle = '#18181b';
+        g.beginPath(); g.arc(16, -49, 4.5, 0, Math.PI * 2); g.fill();
       }
       g.restore();
     }
@@ -477,18 +520,56 @@
   }
 
   function makeSignTex() {
-    const c = document.createElement('canvas'); c.width = 512; c.height = 96;
+    const c = document.createElement('canvas'); c.width = 768; c.height = 128;
     const g = c.getContext('2d');
-    g.fillStyle = '#161324'; g.fillRect(0, 0, 512, 96);
-    g.strokeStyle = '#09070f'; g.lineWidth = 8; g.strokeRect(4, 4, 504, 88);
-    g.font = '900 38px system-ui, sans-serif';
+    g.fillStyle = '#141122'; g.fillRect(0, 0, 768, 128);
+    g.strokeStyle = '#050408'; g.lineWidth = 12; g.strokeRect(6, 6, 756, 116);
+    g.strokeStyle = '#fb923c'; g.lineWidth = 3; g.strokeRect(14, 14, 740, 100);
+    g.font = '900 54px system-ui, sans-serif';
     g.textAlign = 'center'; g.textBaseline = 'middle';
     g.lineJoin = 'round';
-    g.strokeStyle = '#07050c';
-    g.lineWidth = 10;
-    g.strokeText('ALLZA STUDIO AI', 256, 51);
+    g.lineCap = 'round';
+    g.strokeStyle = '#050408';
+    g.lineWidth = 15;
+    g.strokeText('ALLZA STUDIO AI', 384, 67);
     g.fillStyle = '#ffffff';
-    g.fillText('ALLZA STUDIO AI', 256, 51);
+    g.fillText('ALLZA STUDIO AI', 384, 67);
+    const tx = new THREE.CanvasTexture(c);
+    tx.anisotropy = 4;
+    return tx;
+  }
+
+  function makeCafeFloorTex() {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const g = c.getContext('2d');
+    const cols = ['#f3e5d0', '#e6d2b5'];
+    for (let y = 0; y < 256; y += 32) {
+      for (let x = 0; x < 256; x += 32) {
+        g.fillStyle = cols[((x + y) / 32) % 2];
+        g.fillRect(x, y, 32, 32);
+        g.strokeStyle = 'rgba(120, 85, 50, 0.16)'; g.lineWidth = 1;
+        g.strokeRect(x, y, 32, 32);
+      }
+    }
+    const tx = new THREE.CanvasTexture(c);
+    tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(5, 4);
+    return tx;
+  }
+
+  function makeQuranShelfTex() {
+    const c = document.createElement('canvas'); c.width = 160; c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = '#7c4d2b'; g.fillRect(0, 0, 160, 128);
+    g.strokeStyle = '#3b2210'; g.lineWidth = 6; g.strokeRect(3, 3, 154, 122);
+    const bookCols = ['#15803d', '#166534', '#eab308', '#047857', '#ca8a04', '#14532d'];
+    [28, 72].forEach(sy => {
+      g.fillStyle = '#5c371d'; g.fillRect(10, sy + 18, 140, 6);
+      for (let i = 0; i < 9; i++) {
+        g.fillStyle = bookCols[i % bookCols.length];
+        g.fillRect(16 + i * 14, sy, 11, 18);
+        g.strokeStyle = '#1f140a'; g.lineWidth = 1; g.strokeRect(16 + i * 14, sy, 11, 18);
+      }
+    });
     return new THREE.CanvasTexture(c);
   }
 
@@ -512,14 +593,19 @@
   };
 
   const ROOM_LABELS = [
-    { t: 'Ruang Syuting', x: 0.17, y: 0.48 },
-    { t: 'Ruang Kerja',   x: 0.49, y: 0.48 },
-    { t: 'Ruang Diskusi', x: 0.82, y: 0.48 },
-    { t: 'Ruang Santai',  x: 0.15, y: 0.92 },
-    { t: 'Ruang Game',    x: 0.36, y: 0.92 },
-    { t: 'Ruang Ngopi',   x: 0.56, y: 0.92 },
-    { t: 'Musala',        x: 0.76, y: 0.92 },
-    { t: 'Kolam Renang',  x: 0.93, y: 0.92 }
+    { t: 'Ruang Syuting', x: 0.17, y: 0.48, floor: 1 },
+    { t: 'Ruang Kerja',   x: 0.49, y: 0.48, floor: 1 },
+    { t: 'Ruang Diskusi', x: 0.82, y: 0.48, floor: 1 },
+    { t: 'Ruang Santai',  x: 0.15, y: 0.92, floor: 1 },
+    { t: 'Ruang Game',    x: 0.36, y: 0.92, floor: 1 },
+    { t: 'Ruang Ngopi',   x: 0.56, y: 0.92, floor: 1 },
+    { t: 'Musala',        x: 0.76, y: 0.92, floor: 1 },
+    { t: 'Kolam Renang',  x: 0.93, y: 0.92, floor: 1 },
+    // Label Lantai 2
+    { t: 'Dubbing & Rekaman', x: 0.19, y: 0.48, floor: 2 },
+    { t: 'Naskah & Video AI', x: 0.44, y: 0.48, floor: 2 },
+    { t: 'Kafe Luas Lt.2',    x: 0.71, y: 0.48, floor: 2 },
+    { t: 'Kamar Tidur Lt.2',  x: 0.28, y: 0.92, floor: 2 }
   ];
 
   class OfficeEngine {
@@ -541,6 +627,17 @@
       this._cars = [];
       this._extAlpha = 0;
       this._signMesh = null;
+      this._viewFloor = 1; // 1 = Lantai 1, 2 = Lantai 2
+      this._isSleepingNight = false;
+      this._shubuhPreacher = null;
+      this._shubuhTopic = '';
+      this._shubuhTopics = [
+        'Keberkahan waktu Shubuh & menata niat kerja ikhlas',
+        'Syukur atas nikmat rezeki dan kejujuran dalam berkarya',
+        'Istiqamah dalam kebaikan meski dimulai dari langkah kecil',
+        'Menjaga silaturahmi, amanah, dan ketenangan hati di pagi hari'
+      ];
+      this._fetchShubuhTopics();
 
       const parent = cv.parentElement;
       if (parent && getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
@@ -567,11 +664,143 @@
         this._timeBtn = btn;
       }
 
+      this._trafficEnabled = opt.trafficSound !== false;
+      this._trafficStarted = false;
+      this._trafficGain = null;
+      this._trafficMaster = null;
+
+      if (parent) {
+        const fbtn = document.createElement('button');
+        fbtn.type = 'button';
+        fbtn.style.cssText = 'position:absolute;top:10px;right:182px;z-index:5;margin:0;padding:5px 10px;font-size:11.5px;font-weight:700;border:0;border-radius:12px;background:rgba(30,27,46,0.82);color:#fff;cursor:pointer;backdrop-filter:blur(4px)';
+        const syncFloorBtn = () => {
+          fbtn.textContent = this._viewFloor === 2 ? '\u{1F3E2} Lt. 2' : '\u{1F3E2} Lt. 1';
+        };
+        fbtn.onclick = () => {
+          this.setFloor(this._viewFloor === 1 ? 2 : 1);
+          syncFloorBtn();
+        };
+        syncFloorBtn();
+        parent.appendChild(fbtn);
+        this._floorBtn = fbtn;
+
+        const abtn = document.createElement('button');
+        abtn.type = 'button';
+        abtn.style.cssText = 'position:absolute;top:10px;right:104px;z-index:5;margin:0;padding:5px 10px;font-size:11.5px;font-weight:700;border:0;border-radius:12px;background:rgba(30,27,46,0.82);color:#fff;cursor:pointer;backdrop-filter:blur(4px)';
+        const syncAudioBtn = () => {
+          abtn.textContent = this._trafficEnabled ? '\u{1F50A} Jalan' : '\u{1F507} Jalan';
+        };
+        abtn.onclick = () => {
+          this._trafficEnabled = !this._trafficEnabled;
+          syncAudioBtn();
+          if (this._trafficEnabled) this._ensureTrafficAudio();
+          if (this._trafficMaster && this._trafficCtx) {
+            this._trafficMaster.gain.setTargetAtTime(this._trafficEnabled ? 0.24 : 0.0, this._trafficCtx.currentTime, 0.08);
+          }
+        };
+        syncAudioBtn();
+        parent.appendChild(abtn);
+        this._audioBtn = abtn;
+      }
+
       this._initThree();
       this._buildOffice();
       this._initChars();
       this._resize();
       window.addEventListener('resize', () => this._resize());
+
+      const unlockTraffic = () => {
+        if (this._trafficEnabled) this._ensureTrafficAudio();
+      };
+      window.addEventListener('pointerdown', unlockTraffic, { passive: true });
+      window.addEventListener('keydown', unlockTraffic, { passive: true });
+    }
+
+    _ensureTrafficAudio() {
+      if (!this._trafficEnabled) return;
+      try {
+        const shared = window.AIPipeline && typeof AIPipeline.audioCtx === 'function' ? AIPipeline.audioCtx() : null;
+        const ctx = shared || this._trafficCtx || new (window.AudioContext || window.webkitAudioContext)();
+        this._trafficCtx = ctx;
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+
+        if (!this._trafficStarted) {
+          this._trafficStarted = true;
+          // Buat noise buffer 3 detik (pink-ish road noise tanpa nada musik)
+          const len = ctx.sampleRate * 3;
+          const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          let b0 = 0, b1 = 0, b2 = 0;
+          for (let i = 0; i < len; i++) {
+            const w = Math.random() * 2 - 1;
+            b0 = 0.997 * b0 + w * 0.029;
+            b1 = 0.985 * b1 + w * 0.032;
+            b2 = 0.950 * b2 + w * 0.048;
+            data[i] = (b0 + b1 + b2 + w * 0.12) * 0.45;
+          }
+
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          src.loop = true;
+
+          // Filter aspal rendah-menengah (bukan musik, murni derau jalan & mesin kendaraan)
+          const lp = ctx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.value = 420;
+
+          const hp = ctx.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.value = 55;
+
+          const passGain = ctx.createGain();
+          passGain.gain.value = 0.35;
+
+          const master = ctx.createGain();
+          master.gain.value = this._trafficEnabled ? 0.24 : 0.0;
+
+          src.connect(hp);
+          hp.connect(lp);
+          lp.connect(passGain);
+          passGain.connect(master);
+          master.connect(ctx.destination);
+          src.start();
+
+          this._trafficLp = lp;
+          this._trafficPassGain = passGain;
+          this._trafficMaster = master;
+        }
+      } catch (e) {}
+    }
+
+    _updateTrafficAudio(t) {
+      if (!this._trafficStarted || !this._trafficCtx || !this._trafficMaster || !this._trafficEnabled) return;
+      if (this._trafficCtx.state === 'suspended') {
+        this._trafficCtx.resume().catch(() => {});
+      }
+      // Hitung kedekatan mobil di jalan raya (z ~ 16.2 & 19.0) terhadap posisi kamera
+      let peakProx = 0;
+      let peakSpeed = 0.08;
+      if (this._cars && this._cars.length) {
+        const camX = this.camera ? this.camera.position.x : 0;
+        const camZ = this.camera ? this.camera.position.z : 22;
+        for (const c of this._cars) {
+          const dx = c.g.position.x - camX;
+          const dz = c.g.position.z - camZ;
+          const dist = Math.hypot(dx, dz);
+          const prox = Math.max(0, Math.min(1, 1 - (dist - 6) / 34));
+          if (prox > peakProx) {
+            peakProx = prox;
+            peakSpeed = Math.abs(c.speed);
+          }
+        }
+      }
+      // Variasi halus derau lalu lintas (kendaraan lewat, bukan melodi)
+      const swell = 0.65 + 0.35 * Math.sin(t * 0.0014) * Math.cos(t * 0.00063);
+      const targetVol = (0.14 + peakProx * 0.52) * swell;
+      const targetFreq = 240 + peakProx * 340 + peakSpeed * 900 + Math.sin(t * 0.0021) * 45;
+      const now = this._trafficCtx.currentTime;
+      this._trafficPassGain.gain.setTargetAtTime(targetVol, now, 0.12);
+      this._trafficLp.frequency.setTargetAtTime(Math.min(900, Math.max(160, targetFreq)), now, 0.12);
     }
 
     _initThree() {
@@ -941,15 +1170,19 @@
       this._glassWall(0.655, 0.54, 0.667, 0.89, 2.6);
       this._glassWall(0.855, 0.54, 0.867, 0.89, 2.6);
 
-      // 1. RUANG SYUTING: Greenscreen, 2 softbox kuning, kamera tripod, partisi hijau
-      this._box(0.072, 0.16, 0.088, 0.36, 2.15, '#22c55e', 0);
+      // 1. RUANG SYUTING / STUDIO REKAMAN (Pencahayaan Terang Studio + Softbox + Kamera)
+      this._box(0.072, 0.16, 0.088, 0.36, 2.25, '#22c55e', 0);
       this._box(0.072, 0.16, 0.17, 0.36, 0.04, '#22c55e', 0.01, { cast: false, outline: false });
       this._box(0.075, 0.39, 0.205, 0.455, 0.85, '#7c9a67', 0);
-      // 2 Lampu studio kuning + tiang
+      // Lampu studio terang merata (2 softbox + lampu atas terang putih)
       [[0.145, 0.19], [0.245, 0.19]].forEach(([x, y]) => {
-        this._box(x - 0.004, y - 0.004, x + 0.004, y + 0.004, 1.55, '#27272a', 0, { outline: false });
-        this._box(x - 0.012, y - 0.012, x + 0.012, y + 0.012, 0.42, '#facc15', 1.48);
+        this._box(x - 0.004, y - 0.004, x + 0.004, y + 0.004, 1.65, '#27272a', 0, { outline: false });
+        this._box(x - 0.014, y - 0.014, x + 0.014, y + 0.014, 0.48, '#fef08a', 1.55, { mat: { emissive: new T.Color('#fef08a'), emissiveIntensity: 0.45 } });
       });
+      this._box(0.11, 0.22, 0.23, 0.32, 0.12, '#ffffff', 2.65, { mat: { emissive: new T.Color('#ffffff'), emissiveIntensity: 0.65 } });
+      const studioLight = new T.PointLight('#fffbeb', 1.55, 13, 1.2);
+      studioLight.position.set(toX(0.175), 2.55, toZ(0.28));
+      this.scene.add(studioLight);
       // Kamera di atas tripod
       this._box(0.215, 0.315, 0.223, 0.325, 1.05, '#27272a', 0, { outline: false });
       this._box(0.205, 0.30, 0.232, 0.34, 0.34, '#18181b', 1.02);
@@ -999,18 +1232,33 @@
       });
       this._box(0.47, 0.83, 0.535, 0.88, 0.68, '#a47148', 0);
 
-      // 7. MUSALA: Karpet hijau, mihrab krem-emas bertekstur, 6 sajadah bermotif, 2 rak sandal
-      this._box(0.672, 0.655, 0.848, 0.88, 0.04, '#4d8b55', 0.01, { cast: false });
-      const mihrab = new T.Mesh(new T.BoxGeometry(2.35, 2.25, 0.45), new T.MeshLambertMaterial({ map: makeMihrabTex() }));
-      mihrab.position.set(toX(0.75), 1.13, toZ(0.575)); mihrab.castShadow = true;
+      // 7. MUSHOLA (Tembok lengkap anti bolong + Mimbar + Rak Al-Quran + Suasana Syahdu):
+      // Tembok pembatas penuh di sisi atas & bawah Mushola agar tidak ada tembok yang hilang
+      this._box(0.665, 0.540, 0.858, 0.558, 2.75, '#e8f5e9', 0);
+      this._box(0.665, 0.878, 0.858, 0.896, 2.65, '#e8f5e9', 0);
+      // Karpet hijau syahdu
+      this._box(0.672, 0.562, 0.850, 0.876, 0.04, '#3d7a49', 0.01, { cast: false });
+      // Mihrab krem-emas bertekstur
+      const mihrab = new T.Mesh(new T.BoxGeometry(2.35, 2.35, 0.45), new T.MeshLambertMaterial({ map: makeMihrabTex() }));
+      mihrab.position.set(toX(0.75), 1.18, toZ(0.575)); mihrab.castShadow = true;
       mihrab.add(new T.LineSegments(new T.EdgesGeometry(mihrab.geometry), this._outlineMat));
       this.scene.add(mihrab);
+      // Mimbar ceramah di sisi kiri mihrab (lengkap dengan podium & tangga kecil)
+      this._box(0.682, 0.585, 0.715, 0.635, 0.88, '#8b5a2b', 0.04);
+      this._box(0.678, 0.580, 0.719, 0.640, 0.08, '#eab308', 0.92);
+      this._box(0.715, 0.610, 0.735, 0.645, 0.36, '#a87b4f', 0.04);
+      // Rak Al-Quran bertekstur kitab di sisi kanan mihrab
+      this._box(0.795, 0.568, 0.846, 0.605, 1.35, '#ffffff', 0.04, { mat: { map: makeQuranShelfTex() } });
+      // 6 Sajadah bermotif rapi
       const sajTex = makeSajadahTex();
-      [[0.708, 0.74], [0.755, 0.74], [0.802, 0.74], [0.708, 0.825], [0.755, 0.825], [0.802, 0.825]].forEach(([x, y]) => {
+      [[0.708, 0.73], [0.755, 0.73], [0.802, 0.73], [0.708, 0.818], [0.755, 0.818], [0.802, 0.818]].forEach(([x, y]) => {
         this._box(x - 0.017, y - 0.030, x + 0.017, y + 0.030, 0.02, '#ffffff', 0.05, { mat: { map: sajTex }, cast: false, outline: false });
       });
-      this._box(0.798, 0.64, 0.842, 0.695, 0.66, '#c69362', 0);
-      this._box(0.812, 0.82, 0.852, 0.88, 0.66, '#c69362', 0);
+      this._box(0.812, 0.81, 0.852, 0.87, 0.66, '#c69362', 0);
+      // Cahaya syahdu hangat khusus Mushola
+      this._musalaLight = new T.PointLight('#ffcf87', 0.75, 11, 1.5);
+      this._musalaLight.position.set(toX(0.755), 2.35, toZ(0.71));
+      this.scene.add(this._musalaLight);
 
       // 8. KOLAM RENANG: Pinggiran keramik, air animasi, pelampung merah-putih, kursi jemur
       this._box(0.885, 0.625, 0.99, 0.895, 0.08, '#e2e8f0', 0.01, { cast: false });
@@ -1055,8 +1303,113 @@
         this._wallLamp(lx, 0.905, 2.05);
       });
 
+      // ===== TANGGA KHUSUS KE LANTAI 2 =====
+      for (let s = 0; s < 10; s++) {
+        const frac = s / 9;
+        const sy = frac * (FLOOR2_Y - 0.25);
+        const sz = 0.535 - frac * 0.085;
+        this._box(0.272, sz - 0.014, 0.300, sz + 0.014, 0.16, '#8d5b34', sy);
+      }
+      // Pegangan tangga (railing)
+      this._box(0.270, 0.45, 0.275, 0.54, 0.85, '#1f1a2e', FLOOR2_Y - 0.35);
+
+      // ===== LANTAI 2 (Dubbing, Naskah & Video AI, Kafe Luas, Tempat Tidur) =====
+      this._buildFloor2();
+
       // ===== 11. EKSTERIOR BANGUNAN UTUH (MUNCUL OTOMATIS SAAT ZOOM JAUH) =====
       this._buildExteriorShell();
+    }
+
+    // Helper kotak 3D khusus Lantai 2 (tinggi yBase otomatis ditambah FLOOR2_Y)
+    _box2(x1, y1, x2, y2, h, color, yRel = 0, opt = {}) {
+      return this._box(x1, y1, x2, y2, h, color, FLOOR2_Y + yRel, opt);
+    }
+
+    _buildFloor2() {
+      const T = window.THREE;
+      this._f2Group = new T.Group();
+      const addF2 = (x1, y1, x2, y2, h, color, yRel = 0, opt = {}) => {
+        const w = Math.max(0.06, (x2 - x1) * WORLD_W);
+        const d = Math.max(0.06, (y2 - y1) * WORLD_D);
+        const geo = new T.BoxGeometry(w, h, d);
+        const mat = new T.MeshLambertMaterial({ color, ...(opt.mat || {}) });
+        const m = new T.Mesh(geo, mat);
+        m.position.set(toX((x1 + x2) / 2), FLOOR2_Y + yRel + h / 2, toZ((y1 + y2) / 2));
+        if (opt.cast !== false) m.castShadow = true;
+        if (opt.recv !== false) m.receiveShadow = true;
+        if (opt.outline !== false) m.add(new T.LineSegments(new T.EdgesGeometry(geo), this._outlineMat));
+        this._f2Group.add(m);
+        return m;
+      };
+
+      // Lantai kayu & lantai kafe Lantai 2 (dinaikkan tebal & tinggi dinding Lt.2 = 3.15)
+      const f2Floor = new T.Mesh(
+        new T.PlaneGeometry(WORLD_W * 0.82, WORLD_D * 0.77),
+        new T.MeshLambertMaterial({ map: makeWoodFloorTex() })
+      );
+      f2Floor.rotation.x = -Math.PI / 2;
+      f2Floor.position.set(toX(0.465), FLOOR2_Y + 0.02, toZ(0.51));
+      f2Floor.receiveShadow = true;
+      this._f2Group.add(f2Floor);
+
+      // Lantai keramik kotak hangat di area Kafe Luas Lantai 2
+      const cafeFloor = new T.Mesh(
+        new T.PlaneGeometry(WORLD_W * 0.30, WORLD_D * 0.34),
+        new T.MeshLambertMaterial({ map: makeCafeFloorTex() })
+      );
+      cafeFloor.rotation.x = -Math.PI / 2;
+      cafeFloor.position.set(toX(0.705), FLOOR2_Y + 0.03, toZ(0.715));
+      cafeFloor.receiveShadow = true;
+      this._f2Group.add(cafeFloor);
+
+      // Dinding Lantai 2 lebih tinggi (3.15) + tekstur kayu hangat
+      const wall2Tex = makeWoodWallTex('#e5c398', '#cfa36e');
+      addF2(0.055, 0.13, 0.865, 0.15, 3.15, '#ffffff', 0, { mat: { map: wall2Tex } });
+      addF2(0.055, 0.13, 0.072, 0.89, 3.15, '#efe2cf', 0);
+      addF2(0.852, 0.55, 0.868, 0.89, 3.15, '#efe2cf', 0);
+      // Sekat pembagi zona Lantai 2 (dengan pintu terbuka)
+      addF2(0.285, 0.15, 0.298, 0.43, 2.85, '#d6b48a', 0);
+      addF2(0.545, 0.15, 0.558, 0.45, 2.85, '#d6b48a', 0);
+      addF2(0.545, 0.55, 0.558, 0.88, 2.85, '#d6b48a', 0);
+
+      // Zona A (Kiri Atas Lt.2): Ruang Dubbing (booth kedap suara, mic kondensor, monitor)
+      addF2(0.085, 0.17, 0.255, 0.19, 2.2, '#475569', 0);
+      addF2(0.145, 0.22, 0.225, 0.27, 0.10, '#e3be8e', 0.76);
+      addF2(0.180, 0.23, 0.190, 0.25, 0.38, '#18181b', 0.86, { outline: false });
+      addF2(0.155, 0.20, 0.215, 0.215, 0.42, '#0f172a', 0.92);
+
+      // Zona B (Tengah Atas Lt.2): Meja Naskah Narasi (Ayi) & Generate Video AI (Bima)
+      addF2(0.325, 0.20, 0.405, 0.26, 0.10, '#e3be8e', 0.76);
+      addF2(0.350, 0.21, 0.380, 0.24, 0.34, '#1e293b', 0.86);
+      addF2(0.425, 0.20, 0.505, 0.26, 0.10, '#e3be8e', 0.76);
+      addF2(0.450, 0.21, 0.480, 0.24, 0.34, '#38bdf8', 0.86);
+
+      // Zona C (Kanan Lt.2): Kafe Luas Lantai 2 (counter kopi panjang, mesin kopi, meja & kursi tamu)
+      addF2(0.585, 0.57, 0.835, 0.62, 0.95, '#9c6644', 0);
+      addF2(0.605, 0.575, 0.655, 0.615, 0.48, '#475569', 0.95);
+      addF2(0.745, 0.575, 0.780, 0.590, 0.72, '#ffffff', 1.15, { mat: { map: makeMenuTex() }, outline: false });
+      [[0.63, 0.72], [0.71, 0.72], [0.79, 0.72], [0.67, 0.81], [0.77, 0.81]].forEach(([cx, cy]) => {
+        addF2(cx - 0.022, cy - 0.022, cx + 0.022, cy + 0.022, 0.08, '#deb887', 0.72);
+        addF2(cx - 0.004, cy - 0.004, cx + 0.004, cy + 0.004, 0.72, '#7c5338', 0, { outline: false });
+      });
+
+      // Zona D (Bawah Kiri Lt.2): Area Tempat Tidur / Istirahat Malam (6 kasur & bantal rapi)
+      const bedCoords = [
+        [0.11, 0.68], [0.20, 0.68], [0.29, 0.68], [0.38, 0.68],
+        [0.11, 0.80], [0.20, 0.80], [0.29, 0.80], [0.38, 0.80]
+      ];
+      bedCoords.forEach(([bx, by], idx) => {
+        // Rangka ranjang kayu
+        addF2(bx - 0.028, by - 0.042, bx + 0.028, by + 0.042, 0.24, '#8d5b34', 0);
+        // Kasur empuk & selimut warna-warni
+        const quiltCols = ['#60a5fa', '#f472b6', '#34d399', '#fbbf24', '#a78bfa', '#fb7185', '#38bdf8', '#f97316'];
+        addF2(bx - 0.024, by - 0.036, bx + 0.024, by + 0.036, 0.14, quiltCols[idx % quiltCols.length], 0.24);
+        // Bantal putih
+        addF2(bx - 0.018, by - 0.032, bx + 0.018, by - 0.014, 0.08, '#ffffff', 0.38, { outline: false });
+      });
+
+      this._f2Group.visible = false;
+      this.scene.add(this._f2Group);
     }
 
     _buildExteriorShell() {
@@ -1129,7 +1482,7 @@
         this.a[id] = {
           ...p, id, idx: i,
           x: spot.x, y: spot.y,
-          path: [], busy: 0, praying: 0, swimming: 0, pendingSwim: null, txt: '',
+          floor: 1, path: [], busy: 0, praying: 0, swimming: 0, sleeping: 0, preaching: 0, pendingSwim: null, txt: '',
           wait: 90 + i * 55, facing: 1,
           sprite, tex, ring
         };
@@ -1151,6 +1504,33 @@
           { name: 'Isya', time: clean(tm.Isha), dur: 20 }
         ];
       } catch (e) {}
+    }
+
+    async _fetchShubuhTopics() {
+      try {
+        const res = await fetch('https://text.pollinations.ai/' + encodeURIComponent('Beri 4 topik ceramah singkat waktu Shubuh berbahasa Indonesia (1 kalimat per topik, ramah dan menenangkan). Balas HANYA array JSON berisi 4 string.'));
+        if (!res.ok) return;
+        const txt = await res.text();
+        const m = txt.match(/\[[\s\S]*\]/);
+        if (!m) return;
+        const arr = JSON.parse(m[0]);
+        if (Array.isArray(arr) && arr.length) this._shubuhTopics = arr.map(String);
+      } catch (e) {}
+    }
+
+    setFloor(fl) {
+      this._viewFloor = fl === 2 ? 2 : 1;
+      if (this._f2Group) this._f2Group.visible = this._viewFloor === 2;
+      if (this._floorBtn) {
+        this._floorBtn.textContent = this._viewFloor === 2 ? '\u{1F3E2} Lt. 2' : '\u{1F3E2} Lt. 1';
+      }
+      // Sesuaikan tinggi target kamera saat pindah lantai
+      if (this.controls) {
+        const ty = this._viewFloor === 2 ? FLOOR2_Y + 0.6 : 0.5;
+        this.controls.target.y = ty;
+        this.camera.position.y = this._viewFloor === 2 ? 24.5 : 22;
+        this.controls.update();
+      }
     }
 
     testPrayer(name) {
@@ -1183,25 +1563,88 @@
       const curName = current ? current.name : null;
       this.activePrayer = current;
 
+      const isShubuh = curName && curName.toLowerCase().includes('shubuh');
+      if (isShubuh) {
+        const preachers = ['allfin', 'rida', 'ayi', 'sarmain', 'bima', 'ikhsan'];
+        const slot = Math.floor(nowMs / 12000); // gantian ceramah tiap 12 detik
+        this._shubuhPreacher = preachers[slot % preachers.length];
+        this._shubuhTopic = this._shubuhTopics[slot % this._shubuhTopics.length];
+      } else {
+        this._shubuhPreacher = null;
+        this._shubuhTopic = '';
+      }
+
       if (curName) {
         Object.values(this.a).forEach(a => {
           if (!a.busy && !a.praying) {
-            a.praying = 1; a.swimming = 0; a.pendingSwim = null;
-            const shaf = MUSALA_SHAF[a.idx % MUSALA_SHAF.length];
-            a.path = findPath(a.x, a.y, shaf.x, shaf.y);
+            a.praying = 1; a.swimming = 0; a.sleeping = 0; a.pendingSwim = null;
+            if (isShubuh && a.id === this._shubuhPreacher) {
+              a.preaching = 1;
+              a.path = this._planMove(a, 0.702, 0.615, 1);
+            } else {
+              a.preaching = 0;
+              const shaf = MUSALA_SHAF[a.idx % MUSALA_SHAF.length];
+              a.path = this._planMove(a, shaf.x, shaf.y, 1);
+            }
+          } else if (a.praying && isShubuh) {
+            const wasPreacher = a.preaching === 1;
+            const nowPreacher = a.id === this._shubuhPreacher;
+            if (wasPreacher !== nowPreacher) {
+              a.preaching = nowPreacher ? 1 : 0;
+              const tgt = nowPreacher ? { x: 0.702, y: 0.615 } : MUSALA_SHAF[a.idx % MUSALA_SHAF.length];
+              a.path = this._planMove(a, tgt.x, tgt.y, 1);
+            }
           }
         });
       } else if (prevName && !curName) {
         Object.values(this.a).forEach(a => {
-          if (a.praying) { a.praying = 0; a.wait = 40 + Math.random() * 140; }
+          if (a.praying) { a.praying = 0; a.preaching = 0; a.wait = 40 + Math.random() * 140; }
+        });
+      }
+
+      // Jam malam jam 22:00 (22:00 - 04:15): karakter yang tidak sedang sibuk tidur di kasur Lantai 2
+      const sleepWindow = !curName && (mins >= 22 * 60 || mins < 4 * 60 + 15);
+      this._isSleepingNight = sleepWindow;
+      if (sleepWindow) {
+        Object.values(this.a).forEach(a => {
+          if (!a.busy && !a.praying && !a.sleeping) {
+            a.sleeping = 1; a.swimming = 0; a.pendingSwim = null;
+            const bed = F2_BED_SPOTS[a.idx % F2_BED_SPOTS.length];
+            a.path = this._planMove(a, bed.x, bed.y, 2);
+          }
+        });
+      } else {
+        Object.values(this.a).forEach(a => {
+          if (a.sleeping) { a.sleeping = 0; a.wait = 30 + Math.random() * 120; }
         });
       }
     }
 
+    // Rute lintas lantai otomatis lewat tangga Lantai 1 <-> Lantai 2
+    _planMove(a, tx, ty, targetFloor = 1) {
+      const curFloor = a.floor || 1;
+      if (curFloor === targetFloor) {
+        return findPath(a.x, a.y, tx, ty).map(pt => ({ ...pt, floor: targetFloor }));
+      }
+      if (curFloor === 1 && targetFloor === 2) {
+        const p1 = findPath(a.x, a.y, STAIR_BOTTOM.x, STAIR_BOTTOM.y).map(pt => ({ ...pt, floor: 1 }));
+        const p2 = findPath(STAIR_TOP.x, STAIR_TOP.y, tx, ty).map(pt => ({ ...pt, floor: 2 }));
+        return [...p1, ...p2];
+      }
+      const p1 = findPath(a.x, a.y, STAIR_TOP.x, STAIR_TOP.y).map(pt => ({ ...pt, floor: 2 }));
+      const p2 = findPath(STAIR_BOTTOM.x, STAIR_BOTTOM.y, tx, ty).map(pt => ({ ...pt, floor: 1 }));
+      return [...p1, ...p2];
+    }
+
     work(id, t) {
       const a = this.a[id]; if (!a) return;
-      a.busy = 1; a.praying = 0; a.swimming = 0; a.pendingSwim = null; a.txt = t || '';
-      a.path = findPath(a.x, a.y, a.w[0], a.w[1]);
+      a.busy = 1; a.praying = 0; a.swimming = 0; a.sleeping = 0; a.preaching = 0; a.pendingSwim = null; a.txt = t || '';
+      const f2Spot = F2_WORK_SPOTS[id];
+      if (f2Spot && Math.random() < 0.55) {
+        a.path = this._planMove(a, f2Spot.x, f2Spot.y, 2);
+      } else {
+        a.path = this._planMove(a, a.w[0], a.w[1], 1);
+      }
     }
 
     say(id, t) { if (this.a[id]) this.a[id].txt = t || ''; }
@@ -1235,7 +1678,9 @@
       if (!hideInterior) {
       g.font = 'bold 10px system-ui, sans-serif'; g.textAlign = 'center';
       ROOM_LABELS.forEach(r => {
-        const p = this._project(toX(r.x), 0.1, toZ(r.y));
+        if ((r.floor || 1) !== this._viewFloor) return;
+        const wy = r.floor === 2 ? FLOOR2_Y + 0.12 : 0.1;
+        const p = this._project(toX(r.x), wy, toZ(r.y));
         if (!p.visible) return;
         const tw = g.measureText(r.t).width + 12;
         g.fillStyle = 'rgba(30,27,46,0.74)';
@@ -1244,9 +1689,11 @@
       });
 
       Object.values(this.a).forEach(a => {
-        const head = this._project(toX(a.x), 2.38, toZ(a.y));
+        if ((a.floor || 1) !== this._viewFloor) return;
+        const baseY = (a.floor === 2 ? FLOOR2_Y : 0) + 2.38;
+        const head = this._project(toX(a.x), baseY, toZ(a.y));
         if (!head.visible) return;
-        const showBubble = a.txt || a.busy || (a.praying && this.activePrayer) || a.swimming;
+        const showBubble = a.txt || a.busy || (a.praying && this.activePrayer) || a.swimming || a.sleeping;
         if (!showBubble) {
           g.font = 'bold 10px system-ui, sans-serif'; g.textAlign = 'center';
           const tw = g.measureText(a.n).width + 10;
@@ -1258,9 +1705,16 @@
         let line2 = a.txt;
         if (!a.txt && !a.busy) {
           if (a.praying && this.activePrayer) {
-            line2 = a.path.length ? `Ke Musala (${this.activePrayer.name})` : `Sholat ${this.activePrayer.name} \u{1F54C}`;
+            if (a.preaching && !a.path.length) {
+              const shortTop = (this._shubuhTopic || 'Keberkahan waktu Shubuh').slice(0, 38);
+              line2 = `Sedang berkhotbah: ${shortTop}`;
+            } else {
+              line2 = a.path.length ? `Ke Musala (${this.activePrayer.name})` : `Sholat ${this.activePrayer.name} \u{1F54C}`;
+            }
           } else if (a.swimming) {
             line2 = a._drinking ? 'Minum di kolam \u{1F379}' : 'Berenang santai \u{1F3CA}';
+          } else if (a.sleeping) {
+            line2 = a.path.length ? 'Menuju kamar tidur Lt.2' : 'Tidur lelap (22:00) \u{1F634}';
           }
         }
 
@@ -1364,6 +1818,8 @@
         }
       }
 
+      this._updateTrafficAudio(t);
+
       // Animasi mobil di jalan raya
       this._cars.forEach(c => {
         c.g.position.x += c.speed;
@@ -1381,53 +1837,62 @@
       chars.forEach(a => {
         if (a.path.length) {
           const nxt = a.path[0];
+          if (nxt.floor) a.floor = nxt.floor;
           const dx = nxt.x - a.x, dy = nxt.y - a.y, dist = Math.hypot(dx, dy);
           if (Math.abs(dx) > 0.0008) a.facing = dx >= 0 ? 1 : -1;
           if (dist <= speed * 1.25) { a.x = nxt.x; a.y = nxt.y; a.path.shift(); }
           else { a.x += (dx / dist) * speed; a.y += (dy / dist) * speed; }
-        } else if (a.pendingSwim && !a.busy && !a.praying) {
-          // Sampai di pinggir kolam -> langsung masuk ke air berenang
-          a.path = [{ x: a.pendingSwim.x, y: a.pendingSwim.y }];
+        } else if (a.pendingSwim && !a.busy && !a.praying && !a.sleeping) {
+          a.path = [{ x: a.pendingSwim.x, y: a.pendingSwim.y, floor: 1 }];
           a.swimming = 1;
           a.pendingSwim = null;
           a.wait = 420 + Math.random() * 480;
-        } else if (!a.busy && !a.praying) {
+        } else if (!a.busy && !a.praying && !a.sleeping) {
           if (--a.wait < 0) {
             if (a.swimming) {
-              // Selesai berenang -> keluar ke deck kolam lalu jalan ke ruangan lain
               a.swimming = 0;
               const spot = REST_SPOTS[(Math.random() * REST_SPOTS.length) | 0];
-              a.path = [{ x: POOL_ENTRY.x, y: POOL_ENTRY.y }, ...findPath(POOL_ENTRY.x, POOL_ENTRY.y, spot.x, spot.y)];
+              a.path = [{ x: POOL_ENTRY.x, y: POOL_ENTRY.y, floor: 1 }, ...this._planMove({ x: POOL_ENTRY.x, y: POOL_ENTRY.y, floor: 1 }, spot.x, spot.y, 1)];
               a.wait = 280 + Math.random() * 420;
-            } else if (swimmersCount < 3 && Math.random() < 0.28) {
-              // 28% kesempatan karakter nganggur pergi berenang (maks 3 orang di kolam)
+            } else if (swimmersCount < 3 && Math.random() < 0.25) {
               const sw = SWIM_SPOTS[(Math.random() * SWIM_SPOTS.length) | 0];
               a.pendingSwim = sw;
-              a.path = findPath(a.x, a.y, POOL_ENTRY.x, POOL_ENTRY.y);
+              a.path = this._planMove(a, POOL_ENTRY.x, POOL_ENTRY.y, 1);
+            } else if (Math.random() < 0.35) {
+              // Jalan santai ke Kafe Luas Lantai 2
+              const cSpot = F2_CAFE_SPOTS[(Math.random() * F2_CAFE_SPOTS.length) | 0];
+              a.path = this._planMove(a, cSpot.x, cSpot.y, 2);
+              a.wait = 300 + Math.random() * 400;
             } else {
               const spot = REST_SPOTS[(Math.random() * REST_SPOTS.length) | 0];
-              a.path = findPath(a.x, a.y, spot.x, spot.y);
+              a.path = this._planMove(a, spot.x, spot.y, 1);
               a.wait = 280 + Math.random() * 420;
             }
           }
         }
 
         const moving = a.path.length > 0;
+        const floorBase = (a.floor === 2 ? FLOOR2_Y : 0);
         let frame = 0;
-        let yPos = 1.12;
-        if (a.swimming) {
-          // Bergantian berenang santai (frame 4) dan minum di kolam (frame 5)
+        let yPos = floorBase + 1.12;
+        if (a.swimming && !moving) {
           const drinkPhase = Math.sin(t * 0.0011 + a.idx * 2.1) > 0.25;
           a._drinking = drinkPhase;
           frame = drinkPhase ? 5 : 4;
-          yPos = 0.78 + Math.sin(t * 0.004 + a.idx) * 0.06;
+          yPos = floorBase + 0.78 + Math.sin(t * 0.004 + a.idx) * 0.06;
+        } else if (a.sleeping && !moving) {
+          frame = 6;
+          yPos = floorBase + 0.68;
+        } else if (a.preaching && !moving) {
+          frame = ((t / 320) | 0) % 2 ? 7 : 3;
+          yPos = floorBase + 1.12;
         } else if (moving) {
           frame = ((t / 210) | 0) % 2 ? 1 : 2;
         } else if (a.busy) {
           frame = ((t / 280) | 0) % 2 ? 3 : 0;
         }
 
-        a.tex.offset.x = frame / 6;
+        a.tex.offset.x = frame / 8;
         a.sprite.position.set(toX(a.x), yPos, toZ(a.y));
         a.ring.visible = !!a.busy;
         if (a.busy) {
