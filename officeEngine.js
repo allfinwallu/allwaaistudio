@@ -1,4 +1,4 @@
-/* officeEngine.js v5.7 - ALLZA STUDIO AI Full 3D HD + Kontrol Mouse Rotate/Zoom/Pan (Klik-Tahan Kiri, Scroll, Klik-Tahan Kanan / Drag)
+/* officeEngine.js v5.8 - ALLZA STUDIO AI Full 3D HD + Papan Nama List Hitam Tegas
    Tetap ringan untuk HP/iPad (low-poly, shadowMap 1024, tekstur 256px) & 100% kompatibel dengan index.html v5.0:
    - Putar 360° & Zoom (OrbitControls)
    - 8 Ruangan detail bergaya kartun 3D ber-outline tegas mirip ilustrasi
@@ -479,11 +479,16 @@
   function makeSignTex() {
     const c = document.createElement('canvas'); c.width = 512; c.height = 96;
     const g = c.getContext('2d');
-    g.fillStyle = '#1e1b2e'; g.fillRect(0, 0, 512, 96);
-    g.strokeStyle = '#ff7a3d'; g.lineWidth = 6; g.strokeRect(4, 4, 504, 88);
-    g.fillStyle = '#ffffff'; g.font = 'bold 38px system-ui, sans-serif';
+    g.fillStyle = '#161324'; g.fillRect(0, 0, 512, 96);
+    g.strokeStyle = '#09070f'; g.lineWidth = 8; g.strokeRect(4, 4, 504, 88);
+    g.font = '900 38px system-ui, sans-serif';
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('ALLZA STUDIO AI', 256, 50);
+    g.lineJoin = 'round';
+    g.strokeStyle = '#07050c';
+    g.lineWidth = 10;
+    g.strokeText('ALLZA STUDIO AI', 256, 51);
+    g.fillStyle = '#ffffff';
+    g.fillText('ALLZA STUDIO AI', 256, 51);
     return new THREE.CanvasTexture(c);
   }
 

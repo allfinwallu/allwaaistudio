@@ -3,48 +3,291 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALLZA STUDIO AI</title>
 <style>
-:root{--bg:#fff8ee;--card:#fff;--tx:#2b2540;--mut:#6b6485;--ac:#ff7a3d;--bd:#eadfce}
-@media(prefers-color-scheme:dark){:root{--bg:#1b1830;--card:#272344;--tx:#f1ecff;--mut:#b2abd1;--bd:#3a3560}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
-header{padding:14px 16px 0}h1{margin:0;font-size:22px}header p{margin:2px 0 0;color:var(--mut);font-size:13px}
-main{max-width:980px;margin:0 auto;padding:12px 16px 28px}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px;margin-bottom:12px}
-.stage{position:relative;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#e8f0f8;touch-action:none}
+:root{
+  --bg:#f4f1ea;
+  --bg2:#ebe6dc;
+  --card:rgba(255,253,249,.92);
+  --tx:#1c192b;
+  --mut:#635c7a;
+  --ac:#f97316;
+  --ac2:#ea580c;
+  --bd:rgba(28,25,43,.11);
+  --sh:0 12px 32px -12px rgba(24,20,44,.14),0 2px 6px -1px rgba(24,20,44,.06);
+  --ring:rgba(249,115,22,.22)
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#110f1d;
+    --bg2:#181528;
+    --card:rgba(27,24,44,.9);
+    --tx:#f5f2ff;
+    --mut:#a59ec2;
+    --ac:#fb923c;
+    --ac2:#f97316;
+    --bd:rgba(255,255,255,.10);
+    --sh:0 16px 36px -12px rgba(0,0,0,.55),0 2px 8px -1px rgba(0,0,0,.35);
+    --ring:rgba(251,146,60,.26)
+  }
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:radial-gradient(circle at 12% 0%,rgba(249,115,22,.09),transparent 42%),radial-gradient(circle at 88% 8%,rgba(139,92,246,.08),transparent 45%),linear-gradient(180deg,var(--bg),var(--bg2));
+  color:var(--tx);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  min-height:100vh;
+  -webkit-font-smoothing:antialiased
+}
+header{
+  max-width:1020px;
+  margin:0 auto;
+  padding:20px 18px 8px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap
+}
+.brand-box{display:flex;flex-direction:column;gap:4px}
+.brand-title{
+  margin:0;
+  font-size:clamp(24px,4vw,32px);
+  font-weight:900;
+  letter-spacing:.02em;
+  line-height:1.12;
+  color:#ffffff;
+  -webkit-text-stroke:1.6px #0b0912;
+  text-shadow:0 2.5px 0 #0b0912,0 6px 16px rgba(0,0,0,.22);
+  display:inline-flex;
+  align-items:center;
+  gap:10px;
+  flex-wrap:wrap
+}
+.brand-emoji{
+  -webkit-text-stroke:0;
+  text-shadow:0 4px 12px rgba(0,0,0,.18);
+  font-size:.92em
+}
+.ver-badge{
+  -webkit-text-stroke:0;
+  text-shadow:none;
+  font-size:11px;
+  font-weight:800;
+  letter-spacing:.06em;
+  text-transform:uppercase;
+  padding:4px 9px;
+  border-radius:999px;
+  background:#0b0912;
+  color:#ffedd5;
+  border:1px solid rgba(251,146,60,.45)
+}
+header p{margin:0;color:var(--mut);font-size:13.5px;font-weight:500}
+
+main{max-width:1020px;margin:0 auto;padding:10px 18px 40px}
+.card{
+  background:var(--card);
+  backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+  border:1px solid var(--bd);
+  border-radius:20px;
+  padding:16px;
+  margin-bottom:14px;
+  box-shadow:var(--sh)
+}
+.stage{
+  position:relative;
+  width:100%;
+  aspect-ratio:16/9;
+  border-radius:14px;
+  overflow:hidden;
+  background:#dbeeff;
+  border:1px solid var(--bd);
+  touch-action:none
+}
 #o{width:100%;height:100%;display:block}
-.cam-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--mut);flex-wrap:wrap}
-.cam-bar button{margin:0;padding:6px 10px;font-size:12px}
-input,textarea{width:100%;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font:inherit}
-textarea{min-height:170px}
-button,a.btn{display:inline-block;background:var(--ac);color:#fff;border:0;border-radius:10px;padding:10px 14px;font:inherit;font-weight:600;cursor:pointer;margin:8px 6px 0 0;text-decoration:none}
-button.s{background:var(--bd);color:var(--tx)}button:disabled{opacity:.5}
-.idea{display:block;width:100%;text-align:left;background:var(--bg);color:var(--tx);border:1px solid var(--bd)}
-#stat{font-size:13px;color:var(--mut);margin-top:8px;min-height:18px}
-dialog{border:0;border-radius:18px;padding:18px;width:min(560px,94vw);background:var(--card);color:var(--tx)}
-dialog::backdrop{background:rgba(20,15,40,.55)}dialog h2{margin:0 0 8px;font-size:18px}
-select{padding:9px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font:inherit}.opt{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:13px;align-items:center}
-.row{display:flex;gap:6px;align-items:center;margin-top:6px}.row input{flex:1;min-width:0}.row select{max-width:92px;padding:6px}.row button{margin:0;padding:8px 10px}.tag{font-size:11px;color:var(--ac)}#rows{max-height:34vh;overflow:auto;margin-top:8px}
-.vrow{border:1px solid var(--bd);border-radius:12px;padding:10px;margin-top:8px}.vp{font-size:12px;color:var(--mut);margin:6px 0;white-space:pre-wrap}.vrow .row{flex-wrap:wrap}
-video{width:100%;max-height:60vh;border-radius:12px;background:#000}
+.cam-bar{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+  margin-top:10px;
+  padding-top:10px;
+  border-top:1px solid var(--bd);
+  font-size:12px;
+  color:var(--mut);
+  flex-wrap:wrap
+}
+.cam-bar button{margin:0;padding:7px 12px;font-size:12px;border-radius:10px}
+
+.sec-label{
+  display:block;
+  font-size:11.5px;
+  font-weight:800;
+  letter-spacing:.07em;
+  text-transform:uppercase;
+  color:var(--mut);
+  margin-bottom:8px
+}
+.ctrl-top{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap}
+input,textarea{
+  width:100%;
+  padding:12px 14px;
+  border-radius:12px;
+  border:1px solid var(--bd);
+  background:var(--bg);
+  color:var(--tx);
+  font:inherit;
+  font-size:14px;
+  transition:border-color .18s,box-shadow .18s
+}
+input:focus,textarea:focus,select:focus{
+  outline:none;
+  border-color:var(--ac);
+  box-shadow:0 0 0 3px var(--ring)
+}
+.ctrl-top input{flex:1;min-width:220px}
+textarea{min-height:175px;line-height:1.5}
+
+button,a.btn{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  background:linear-gradient(135deg,var(--ac),var(--ac2));
+  color:#fff;
+  border:0;
+  border-radius:12px;
+  padding:11px 16px;
+  font:inherit;
+  font-size:13.5px;
+  font-weight:700;
+  cursor:pointer;
+  margin:8px 6px 0 0;
+  text-decoration:none;
+  box-shadow:0 4px 14px -3px rgba(249,115,22,.45);
+  transition:transform .14s ease,filter .14s ease,opacity .14s ease
+}
+.ctrl-top button{margin:0;padding:11px 20px;white-space:nowrap}
+button:hover:not(:disabled),a.btn:hover{transform:translateY(-1px);filter:brightness(1.04)}
+button:active:not(:disabled),a.btn:active{transform:translateY(0)}
+button.s{
+  background:var(--bg2);
+  color:var(--tx);
+  border:1px solid var(--bd);
+  box-shadow:none
+}
+button:disabled{opacity:.48;cursor:not-allowed;transform:none}
+
+.opt{
+  display:flex;
+  gap:12px;
+  flex-wrap:wrap;
+  margin-top:12px;
+  padding:10px 12px;
+  border-radius:12px;
+  background:var(--bg);
+  border:1px solid var(--bd);
+  font-size:13px;
+  align-items:center
+}
+.opt label{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--mut)}
+select{
+  padding:8px 11px;
+  border-radius:10px;
+  border:1px solid var(--bd);
+  background:var(--card);
+  color:var(--tx);
+  font:inherit;
+  font-size:13px;
+  font-weight:600;
+  cursor:pointer
+}
+
+#qline{
+  font-size:12px;
+  color:var(--mut);
+  margin-top:10px;
+  padding:7px 11px;
+  border-radius:10px;
+  background:var(--bg);
+  border:1px dashed var(--bd)
+}
+#ideas{display:grid;gap:8px;margin-top:10px}
+.idea{
+  display:block;
+  width:100%;
+  text-align:left;
+  margin:0;
+  padding:11px 14px;
+  border-radius:12px;
+  background:var(--bg);
+  color:var(--tx);
+  border:1px solid var(--bd);
+  box-shadow:none;
+  font-weight:600
+}
+.idea:hover{border-color:var(--ac);background:var(--card)}
+#stat{font-size:13px;font-weight:600;color:var(--mut);margin-top:10px;min-height:18px}
+
+dialog{
+  border:1px solid var(--bd);
+  border-radius:22px;
+  padding:20px;
+  width:min(580px,94vw);
+  background:var(--card);
+  color:var(--tx);
+  box-shadow:0 24px 60px -15px rgba(0,0,0,.45)
+}
+dialog::backdrop{background:rgba(15,12,28,.62);backdrop-filter:blur(4px)}
+dialog h2{margin:0 0 8px;font-size:18px;font-weight:800}
+.row{display:flex;gap:6px;align-items:center;margin-top:8px}
+.row input{flex:1;min-width:0;padding:8px 10px;font-size:13px}
+.row select{max-width:98px;padding:7px 8px}
+.row button{margin:0;padding:8px 10px;font-size:12px}
+.tag{font-size:11px;font-weight:700;color:var(--ac)}
+#rows{max-height:34vh;overflow:auto;margin-top:10px;padding-right:2px}
+.vrow{
+  border:1px solid var(--bd);
+  background:var(--bg);
+  border-radius:14px;
+  padding:12px;
+  margin-top:10px
+}
+.vp{font-size:12px;color:var(--mut);margin:6px 0;white-space:pre-wrap;line-height:1.45}
+.vrow .row{flex-wrap:wrap}
+video{width:100%;max-height:58vh;border-radius:14px;background:#090812;border:1px solid var(--bd)}
 </style></head><body>
-<header><h1>🏢 ALLZA STUDIO AI <small style="font-size:12px;color:var(--ac)">v5.5 3D</small></h1><p>Kantor 3D interaktif (putar 360° &amp; zoom) + produksi video HD otomatis.</p></header>
+<header>
+  <div class="brand-box">
+    <h1 class="brand-title"><span class="brand-emoji">🏢</span>ALLZA STUDIO AI<span class="ver-badge">v5.8 3D</span></h1>
+    <p>Studio 3D interaktif (putar 360° &amp; zoom) · produksi video HD otomatis.</p>
+  </div>
+</header>
 <main>
 <div class="card">
  <div class="stage"><canvas id="o"></canvas></div>
- <div class="cam-bar"><span>👆 Geser 1 jari: putar 360° · 🤏 Cubit: zoom · ✌️ 2 jari: geser</span><button class="s" id="resetCam">🔄 Reset Kamera</button></div>
+ <div class="cam-bar"><span>👆 Geser / Klik-Tahan: putar 360° · 🤏 Cubit / Scroll: zoom · ✌️ 2 jari / Klik Kanan: geser</span><button class="s" id="resetCam">🔄 Reset Kamera</button></div>
 </div>
-<div class="card"><input id="topic" placeholder="Topik video, contoh: usaha barbershop"><button id="go">Mulai kerja</button><div class="opt"><label>Gaya <select id="style"></select></label><label>Musik <select id="mood"><option value="santai">Santai</option><option value="semangat">Semangat</option><option value="tenang">Tenang</option><option value="tanpa">Tanpa musik</option></select></label></div><div id="qline" style="font-size:12px;color:var(--mut);margin-top:6px"></div><div id="ideas"></div><div id="stat"></div></div>
+<div class="card">
+ <span class="sec-label">Panel Produksi Konten</span>
+ <div class="ctrl-top"><input id="topic" placeholder="Topik video, contoh: usaha barbershop"><button id="go">Mulai kerja</button></div>
+ <div class="opt"><label>Gaya <select id="style"></select></label><label>Musik <select id="mood"><option value="santai">Santai</option><option value="semangat">Semangat</option><option value="tenang">Tenang</option><option value="tanpa">Tanpa musik</option></select></label></div>
+ <div id="qline"></div>
+ <div id="ideas"></div>
+ <div id="stat"></div>
+</div>
 </main>
 
-<dialog id="dS"><h2>✍️ Cek naskah (Allfin)</h2><p style="margin:0 0 6px;font-size:13px;color:var(--mut)">Satu baris = satu adegan. Boleh diedit.</p>
+<dialog id="dS"><h2>✍️ Cek naskah (Allfin)</h2><p style="margin:0 0 8px;font-size:13px;color:var(--mut)">Satu baris = satu adegan. Boleh diedit.</p>
 <textarea id="txt"></textarea><button id="ok">Setujui &amp; produksi</button><button class="s" id="cancelS">Batal</button></dialog>
 
 <dialog id="dV"><h2>🎬 Cek video (Allfin)</h2><video id="v" controls playsinline></video>
 <a class="btn" id="dl" download>⬇️ Unduh video</a><button class="s" id="veoBtn">🎥 Klip Veo (Gemini)</button><button class="s" id="closeV">Tutup</button>
-<h2 style="margin-top:14px;font-size:15px">Revisi per adegan (pembawa narasi, teks, gambar)</h2><div id="rows"></div>
+<h2 style="margin-top:16px;font-size:15px">Revisi per adegan (pembawa narasi, teks, gambar)</h2><div id="rows"></div>
 <button id="rerender">Render ulang (hanya yang berubah)</button><button class="s" id="rvAll">Revisi semua dengan AI</button></dialog>
 
 <dialog id="dVeo"><h2>🎥 Klip Veo dari Gemini (opsional)</h2>
-<p style="margin:0 0 6px;font-size:13px;color:var(--mut)">Salin prompt, buat klip di aplikasi Gemini, unduh, lalu unggah di sini. Klip menjadi latar adegan (suaranya dimatikan, narasi tetap dari tim kita).</p>
+<p style="margin:0 0 8px;font-size:13px;color:var(--mut)">Salin prompt, buat klip di aplikasi Gemini, unduh, lalu unggah di sini. Klip menjadi latar adegan (suaranya dimatikan, narasi tetap dari tim kita).</p>
 <div id="qedit"></div><button id="vpGo">Siapkan semua prompt</button><a class="btn" target="_blank" rel="noopener" href="https://gemini.google.com/app">Buka Gemini</a><button class="s" id="veoClose">Selesai</button>
 <div id="veoRows" style="max-height:44vh;overflow:auto"></div></dialog>
 
