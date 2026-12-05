@@ -1,4 +1,4 @@
-/* officeEngine.js v5.1 - Kantor AI Full 3D HD Aesthetic (Cartoon Outlines + Soft Shadows + Rich Procedural Textures)
+/* officeEngine.js v5.3 - Kantor AI Full 3D HD Aesthetic + Siklus Siang/Sore/Malam Realtime + Lampu Kantor & Taman
    Tetap ringan untuk HP/iPad (low-poly, shadowMap 1024, tekstur 256px) & 100% kompatibel dengan index.html v5.0:
    - Putar 360° & Zoom (OrbitControls)
    - 8 Ruangan detail bergaya kartun 3D ber-outline tegas mirip ilustrasi
@@ -391,6 +391,48 @@
     return new THREE.CanvasTexture(c);
   }
 
+  function makeGrassTex() {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const g = c.getContext('2d');
+    g.fillStyle = '#7ec86c'; g.fillRect(0, 0, 256, 256);
+    // Pola rumput kotak-kotak lembut & bintik daun
+    for (let y = 0; y < 256; y += 64) {
+      for (let x = 0; x < 256; x += 64) {
+        if (((x + y) / 64) % 2 === 0) {
+          g.fillStyle = 'rgba(255, 255, 255, 0.06)';
+          g.fillRect(x, y, 64, 64);
+        }
+      }
+    }
+    for (let i = 0; i < 160; i++) {
+      const gx = (i * 73) % 256, gy = (i * 137) % 256;
+      g.fillStyle = i % 2 ? '#6ab858' : '#92d67e';
+      g.fillRect(gx, gy, 3, 6);
+    }
+    const tx = new THREE.CanvasTexture(c);
+    tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(16, 16);
+    return tx;
+  }
+
+  const TIME_THEMES = {
+    morning: {
+      sky: '#d7f0ff', hemiSky: '#fff9ed', hemiGnd: '#bfd5c8', hemiInt: 0.84,
+      sunCol: '#ffe8b6', sunInt: 0.64, sunPos: [22, 20, 14], indoorInt: 0.12, night: 0
+    },
+    day: {
+      sky: '#dbeeff', hemiSky: '#fffdf8', hemiGnd: '#c8d4e6', hemiInt: 0.88,
+      sunCol: '#fff6e5', sunInt: 0.68, sunPos: [16, 28, 18], indoorInt: 0.0, night: 0
+    },
+    sunset: {
+      sky: '#f6b88e', hemiSky: '#ffdfba', hemiGnd: '#6b4c5e', hemiInt: 0.68,
+      sunCol: '#ff8c42', sunInt: 0.62, sunPos: [-22, 13, 18], indoorInt: 0.55, night: 0.45
+    },
+    night: {
+      sky: '#0f172a', hemiSky: '#3b5284', hemiGnd: '#111827', hemiInt: 0.42,
+      sunCol: '#93c5fd', sunInt: 0.24, sunPos: [-14, 24, -14], indoorInt: 1.15, night: 1.0
+    }
+  };
+
   const ROOM_LABELS = [
     { t: 'Ruang Syuting', x: 0.17, y: 0.48 },
     { t: 'Ruang Kerja',   x: 0.49, y: 0.48 },
@@ -415,12 +457,34 @@
       this._clockLabel = '';
       this._fetchPrayerTimes(opt.city || 'Serang', opt.country || 'Indonesia');
 
+      this.timeMode = opt.timeMode || 'auto'; // 'auto' | 'day' | 'sunset' | 'night'
+      this._curPhase = 'day';
+      this._lampBulbs = [];
+
       const parent = cv.parentElement;
       if (parent && getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
       this.ov = document.createElement('canvas');
       this.ov.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:block';
       if (parent) parent.appendChild(this.ov);
       this.og = this.ov.getContext('2d');
+
+      // Tombol kecil pojok kanan atas untuk ganti mode Siang/Sore/Malam/Auto langsung di kanvas
+      if (parent) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.style.cssText = 'position:absolute;top:10px;right:10px;z-index:5;margin:0;padding:5px 11px;font-size:11.5px;font-weight:700;border:0;border-radius:12px;background:rgba(30,27,46,0.82);color:#fff;cursor:pointer;backdrop-filter:blur(4px)';
+        const modes = ['auto', 'day', 'sunset', 'night'];
+        const labels = { auto: '\u{1F552} Auto', day: '\u2600\uFE0F Siang', sunset: '\u{1F305} Sore', night: '\u{1F319} Malam' };
+        const syncBtn = () => { btn.textContent = labels[this.timeMode] || labels.auto; };
+        btn.onclick = () => {
+          const idx = (modes.indexOf(this.timeMode) + 1) % modes.length;
+          this.setTimeMode(modes[idx]);
+          syncBtn();
+        };
+        syncBtn();
+        parent.appendChild(btn);
+        this._timeBtn = btn;
+      }
 
       this._initThree();
       this._buildOffice();
@@ -432,7 +496,8 @@
     _initThree() {
       const T = window.THREE;
       this.scene = new T.Scene();
-      this.scene.background = new T.Color('#eef4fb');
+      this.scene.background = new T.Color('#dbeeff');
+      this.scene.fog = new T.Fog('#dbeeff', 38, 88);
 
       this.camera = new T.PerspectiveCamera(35, 16 / 9, 0.5, 120);
       this.camera.position.set(0.5, 22, 23.5);
@@ -453,8 +518,9 @@
         this.controls.update();
       }
 
-      // Pencahayaan hangat & lembut
-      this.scene.add(new T.HemisphereLight('#fffdf8', '#c8d4e6', 0.88));
+      // Pencahayaan dinamis Siang / Sore / Malam
+      this._hemiLight = new T.HemisphereLight('#fffdf8', '#c8d4e6', 0.88);
+      this.scene.add(this._hemiLight);
       const sun = new T.DirectionalLight('#fff6e5', 0.68);
       sun.position.set(16, 28, 18);
       sun.castShadow = true;
@@ -464,6 +530,30 @@
       sun.shadow.camera.top = 14; sun.shadow.camera.bottom = -14;
       sun.shadow.bias = -0.0005;
       this.scene.add(sun);
+      this._sunLight = sun;
+
+      // 2 Lampu ruangan hangat (tanpa shadowMap agar tetap enteng di HP) yang otomatis menyala saat sore/malam
+      this._indoorLights = [
+        new T.PointLight('#ffd89b', 0, 26, 1.5),
+        new T.PointLight('#ffe0a8', 0, 26, 1.5)
+      ];
+      this._indoorLights[0].position.set(-6.5, 4.2, 0.5);
+      this._indoorLights[1].position.set(7.0, 4.2, 0.5);
+      this._indoorLights.forEach(l => this.scene.add(l));
+
+      // Bintang-bintang kecil di langit malam (sangat ringan: 90 titik)
+      const starPos = new Float32Array(90 * 3);
+      for (let i = 0; i < 90; i++) {
+        const ang = (i * 2.39996) % (Math.PI * 2);
+        const rad = 28 + (i % 7) * 4.5;
+        starPos[i * 3] = Math.cos(ang) * rad;
+        starPos[i * 3 + 1] = 16 + (i % 5) * 4.2;
+        starPos[i * 3 + 2] = Math.sin(ang) * rad;
+      }
+      const starGeo = new T.BufferGeometry();
+      starGeo.setAttribute('position', new T.BufferAttribute(starPos, 3));
+      this._starMat = new T.PointsMaterial({ color: '#fef9c3', size: 0.45, transparent: true, opacity: 0 });
+      this.scene.add(new T.Points(starGeo, this._starMat));
 
       this._outlineMat = new T.LineBasicMaterial({ color: '#2b2540', transparent: true, opacity: 0.55 });
     }
@@ -564,8 +654,97 @@
       }
     }
 
+    _tree(wx, wz, s = 1) {
+      const T = window.THREE;
+      const g = new T.Group();
+      const trunk = new T.Mesh(new T.CylinderGeometry(0.22 * s, 0.32 * s, 1.5 * s, 7), new T.MeshLambertMaterial({ color: '#8d5b34' }));
+      trunk.position.y = 0.75 * s; trunk.castShadow = true; g.add(trunk);
+      const m1 = new T.MeshLambertMaterial({ color: '#3ea34b' });
+      const m2 = new T.MeshLambertMaterial({ color: '#52bd5c' });
+      const c1 = new T.Mesh(new T.DodecahedronGeometry(1.15 * s, 0), m1);
+      c1.position.set(0, 2.05 * s, 0); c1.castShadow = true; g.add(c1);
+      const c2 = new T.Mesh(new T.DodecahedronGeometry(0.82 * s, 0), m2);
+      c2.position.set(0.45 * s, 2.45 * s, 0.25 * s); c2.castShadow = true; g.add(c2);
+      g.position.set(wx, -0.45, wz);
+      this.scene.add(g);
+    }
+
+    _bush(wx, wz, s = 1) {
+      const T = window.THREE;
+      const b = new T.Mesh(new T.DodecahedronGeometry(0.55 * s, 0), new T.MeshLambertMaterial({ color: '#4cb856' }));
+      b.scale.set(1.2, 0.75, 1.1);
+      b.position.set(wx, -0.15, wz);
+      b.castShadow = true;
+      this.scene.add(b);
+    }
+
+    _buildYard() {
+      const T = window.THREE;
+      // Hamparan halaman rumput luas di luar kantor
+      const grass = new T.Mesh(
+        new T.PlaneGeometry(140, 140),
+        new T.MeshLambertMaterial({ map: makeGrassTex() })
+      );
+      grass.rotation.x = -Math.PI / 2;
+      grass.position.set(0, -0.46, 0);
+      grass.receiveShadow = true;
+      this.scene.add(grass);
+
+      // Pelataran batu / teras tipis mengelilingi bangunan kantor
+      const patio = new T.Mesh(
+        new T.BoxGeometry(WORLD_W * 1.04, 0.08, WORLD_D * 0.90),
+        new T.MeshLambertMaterial({ color: '#e5ddd0' })
+      );
+      patio.position.set(toX(0.51), -0.42, toZ(0.51));
+      patio.receiveShadow = true;
+      this.scene.add(patio);
+
+      // Jalan setapak batu di depan kantor
+      for (let i = 0; i < 4; i++) {
+        const st = new T.Mesh(
+          new T.BoxGeometry(2.2, 0.06, 0.95),
+          new T.MeshLambertMaterial({ color: '#d6cdc0' })
+        );
+        st.position.set(0, -0.43, 9.2 + i * 1.45);
+        st.receiveShadow = true;
+        this.scene.add(st);
+      }
+
+      // Pohon & semak kartun di sekeliling halaman
+      [
+        [-19.5, -9.5, 1.15], [-21.0, 2.5, 0.95], [-18.5, 10.5, 1.1],
+        [20.0, -9.0, 1.2],   [21.5, 3.0, 1.0],   [19.0, 10.5, 1.05],
+        [-9.5, -11.5, 1.0],  [3.5, -12.0, 1.15], [12.5, -11.2, 0.95],
+        [-11.5, 11.2, 0.9],  [10.5, 11.5, 1.0]
+      ].forEach(([x, z, s]) => this._tree(x, z, s));
+
+      [
+        [-17.2, -5.0, 0.9], [-17.2, 6.5, 1.0], [18.2, -4.5, 1.0],
+        [-4.5, -9.5, 0.85], [8.0, -9.5, 0.9],  [-6.0, 9.5, 0.9], [6.0, 9.5, 0.85]
+      ].forEach(([x, z, s]) => this._bush(x, z, s));
+
+      // 4 Lampu taman yang otomatis menyala hangat saat sore & malam
+      [[-3.2, 9.2], [3.2, 9.2], [-16.6, 8.2], [17.4, 8.2]].forEach(([x, z]) => this._lampPost(x, z));
+    }
+
+    _lampPost(wx, wz) {
+      const T = window.THREE;
+      const g = new T.Group();
+      const pole = new T.Mesh(new T.CylinderGeometry(0.08, 0.11, 2.2, 7), new T.MeshLambertMaterial({ color: '#334155' }));
+      pole.position.y = 1.1; pole.castShadow = true; g.add(pole);
+      const cap = new T.Mesh(new T.ConeGeometry(0.32, 0.22, 8), new T.MeshLambertMaterial({ color: '#1e293b' }));
+      cap.position.y = 2.38; g.add(cap);
+      const bulbMat = new T.MeshBasicMaterial({ color: '#e2e8f0' });
+      const bulb = new T.Mesh(new T.SphereGeometry(0.22, 8, 8), bulbMat);
+      bulb.position.y = 2.18; g.add(bulb);
+      this._lampBulbs.push(bulbMat);
+      g.position.set(wx, -0.45, wz);
+      this.scene.add(g);
+    }
+
     _buildOffice() {
       const T = window.THREE;
+      this._buildYard();
       // Alas dasar putih-krem elegan + lantai papan kayu
       this._box(0.04, 0.11, 0.985, 0.905, 0.45, '#e8dcc8', -0.45, { cast: false });
       const floor = new T.Mesh(
@@ -853,8 +1032,56 @@
       }
     }
 
+    setTimeMode(mode) {
+      this.timeMode = ['auto', 'day', 'sunset', 'night'].includes(mode) ? mode : 'auto';
+      if (this._timeBtn) {
+        const labels = { auto: '\u{1F552} Auto', day: '\u2600\uFE0F Siang', sunset: '\u{1F305} Sore', night: '\u{1F319} Malam' };
+        this._timeBtn.textContent = labels[this.timeMode];
+      }
+    }
+
+    _getTargetPhase() {
+      if (this.timeMode !== 'auto') return this.timeMode;
+      const d = new Date();
+      const m = d.getHours() * 60 + d.getMinutes();
+      if (m >= 330 && m < 600) return 'morning';  // 05:30 - 09:59
+      if (m >= 600 && m < 960) return 'day';      // 10:00 - 15:59
+      if (m >= 960 && m < 1095) return 'sunset';  // 16:00 - 18:14
+      return 'night';                             // 18:15 - 05:29
+    }
+
+    _updateDayNight() {
+      const T = window.THREE;
+      const phase = this._getTargetPhase();
+      this._curPhase = phase;
+      const th = TIME_THEMES[phase] || TIME_THEMES.day;
+      const k = 0.05; // transisi halus antar waktu
+
+      const targetSky = new T.Color(th.sky);
+      this.scene.background.lerp(targetSky, k);
+      if (this.scene.fog) this.scene.fog.color.lerp(targetSky, k);
+
+      this._hemiLight.color.lerp(new T.Color(th.hemiSky), k);
+      this._hemiLight.groundColor.lerp(new T.Color(th.hemiGnd), k);
+      this._hemiLight.intensity += (th.hemiInt - this._hemiLight.intensity) * k;
+
+      this._sunLight.color.lerp(new T.Color(th.sunCol), k);
+      this._sunLight.intensity += (th.sunInt - this._sunLight.intensity) * k;
+      this._sunLight.position.lerp(new T.Vector3(...th.sunPos), k);
+
+      this._indoorLights.forEach(l => {
+        l.intensity += (th.indoorInt - l.intensity) * k;
+      });
+      if (this._starMat) {
+        this._starMat.opacity += (th.night * 0.9 - this._starMat.opacity) * k;
+      }
+      const bulbTarget = new T.Color(th.night > 0.2 ? '#fde047' : '#e2e8f0');
+      this._lampBulbs.forEach(m => m.color.lerp(bulbTarget, k));
+    }
+
     _tick(t) {
       this._updatePrayerSchedule(t);
+      this._updateDayNight();
       if (this.controls) this.controls.update();
 
       if (this._waterTex) this._waterTex.offset.y = (t * 0.00018) % 1;
