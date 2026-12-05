@@ -288,6 +288,7 @@ video{width:100%;max-height:58vh;border-radius:14px;background:#090812;border:1p
  <div class="opt"><label>Gaya <select id="style"></select></label><label>Musik <select id="mood"><option value="santai">Santai</option><option value="semangat">Semangat</option><option value="tenang">Tenang</option><option value="tanpa">Tanpa musik</option></select></label></div>
  <div class="allfin-bar">
   <button type="button" class="s" id="wakeBtn">⏰ Allfin Bangunkan Tim</button>
+  <button type="button" class="s" id="aiSetBtn">⚙️ Pengaturan AI</button>
   <span style="font-size:12px;color:var(--mut)" id="wakeStat"></span>
  </div>
  <div id="qline"></div>
@@ -337,6 +338,7 @@ video{width:100%;max-height:58vh;border-radius:14px;background:#090812;border:1p
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="https://js.puter.com/v2/"></script>
+<script src="aiRouter.js"></script>
 <script src="officeEngine.js"></script>
 <script src="aiPipeline.js"></script>
 <script src="videoRenderer.js"></script>
@@ -362,9 +364,9 @@ async function produce(){if(busy)return;busy=1;$('#rerender').disabled=1;try{
  const T=S.filter(s=>s.dT);
  if(T.length){off.work('sarmain','Storyboard…');stat('Sarmain menyusun storyboard…');const p=await AIPipeline.storyboard(T.map(s=>s.text),[topic,idea].filter(Boolean).join(' - '));T.forEach((s,i)=>{s.prompt=p[i];s.dT=0});off.rest('sarmain')}
  const I=S.filter(s=>s.dI);let n=0;
- if(I.length){off.work('ikhsan','Gambar');for(const s of I){n++;off.say('ikhsan',`Gambar ${n}/${I.length}`);stat(`Ikhsan membuat gambar latar ${n}/${I.length} (Pollinations)…`);s.img=await AIPipeline.image(s.prompt,$('#style').value);s.dI=0}off.rest('ikhsan')}
+ if(I.length){off.work('ikhsan','Gambar');for(const s of I){n++;off.say('ikhsan',`Gambar ${n}/${I.length}`);stat(`Ikhsan membuat gambar latar ${n}/${I.length} (${AIRouter.label('ikhsan','skill','Pollinations')})…`);s.img=await AIPipeline.image(s.prompt,$('#style').value);s.dI=0}off.rest('ikhsan')}
  const V=S.filter(s=>s.dV);n=0;
- if(V.length){off.work('syifa','Rekam suara');for(const s of V){n++;off.say('syifa',`Suara ${n}/${V.length}`);stat(`Syifa membuat suara ${n}/${V.length} (Puter.js)…`);s.buf=await AIPipeline.voiceOne(s.text,s.who);s.env=null;s.dV=0}off.rest('syifa')}
+ if(V.length){off.work('syifa','Rekam suara');for(const s of V){n++;off.say('syifa',`Suara ${n}/${V.length}`);stat(`Syifa membuat suara ${n}/${V.length} (${AIRouter.label('syifa','skill','Puter.js')})…`);s.buf=await AIPipeline.voiceOne(s.text,s.who);s.env=null;s.dV=0}off.rest('syifa')}
  const miss=S.filter(s=>!s.img&&!s.clip).length+S.filter(s=>!s.buf).length;
  off.work('bima','Render 0%');
  const{blob,ext}=await new VideoRenderer().render(S,p=>{off.say('bima','Render '+p+'%');stat('Bima merender video '+p+'%…')},{mood:$('#mood').value});off.rest('bima');
@@ -485,7 +487,7 @@ $('#chatForm').onsubmit = async (ev) => {
   $('#stat').textContent = targetName + ' sedang membalas chat...';
 
   const sysPrompt = `Kamu adalah ${targetName} di tim "ALLZA STUDIO AI", peranmu: ${ROLES[target] || 'Anggota Tim AI'}. Balas singkat (maksimal 2-3 kalimat), ramah, membantu, dan natural dalam bahasa Indonesia santai. Pesan dari user: "${msg}"`;
-  let reply = await AIPipeline.chat(sysPrompt);
+  let reply = await AIPipeline.chat(sysPrompt, target);
   if (!reply || !String(reply).trim()) {
     reply = wantsWake
       ? `Siap! Tim sudah bangun dan standby untuk bantu tugas di bagian ${ROLES[target] || 'studio'}.`

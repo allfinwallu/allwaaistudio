@@ -1,0 +1,426 @@
+/* aiRouter.js v1 - Pengaturan AI per karakter: penyedia, model, API key sendiri, dan cadangan otomatis.
+   - Tiap karakter punya "otak" (chat & teks) dan, untuk Ikhsan/Syifa/Bima, satu keahlian khusus (gambar/suara/video).
+   - Tiap bagian punya 2 slot: Utama dan Cadangan. Kalau Utama gagal (key salah / kredit habis), pindah ke Cadangan.
+   - Kalau semua slot gagal atau kosong, dipakai AI gratis bawaan (Puter / Pollinations) bila opsinya aktif.
+   - API key disimpan di browser ini saja. Panggilan lewat /api/proxy (Vercel) bila tersedia, kalau tidak langsung dari browser.
+*/
+(() => {
+  const STORE = 'allza-ai-v1';
+  const BASES = { classai: 'https://router.classai.id/v1', openai: 'https://api.openai.com/v1' };
+  const PNAME = {
+    classai: 'ClassAI Router', openai: 'OpenAI (ChatGPT)', anthropic: 'Anthropic (Claude)',
+    gemini: 'Google Gemini', elevenlabs: 'ElevenLabs', custom: 'Kustom (OpenAI-compatible)'
+  };
+  const PROVIDERS = {
+    text: ['classai', 'openai', 'anthropic', 'gemini', 'custom'],
+    image: ['classai', 'openai', 'custom'],
+    voice: ['elevenlabs', 'classai', 'openai', 'custom'],
+    video: ['classai', 'custom']
+  };
+  const SKILL_TITLE = { image: 'Keahlian: membuat gambar', voice: 'Keahlian: suara narasi', video: 'Keahlian: klip video' };
+  // [id, nama, tugas, jenis keahlian khusus]
+  const CAST = [
+    ['allfin', 'Allfin', 'Koordinator & chat', null],
+    ['rida', 'Rida', 'Mencari ide konten', null],
+    ['ayi', 'Ayi', 'Menulis naskah', null],
+    ['sarmain', 'Sarmain', 'Storyboard & prompt visual', null],
+    ['nurma', 'Nurma', 'Revisi naskah', null],
+    ['dewi', 'Dewi', 'Admin kuota Veo', null],
+    ['ikhsan', 'Ikhsan', 'Gambar latar', 'image'],
+    ['syifa', 'Syifa', 'Suara narasi', 'voice'],
+    ['bima', 'Bima', 'Klip video & render', 'video']
+  ];
+  const SKILL = {};
+  CAST.forEach(c => { SKILL[c[0]] = c[3]; });
+
+  const emptySlot = () => ({ p: '', model: '', key: '', base: '', vf: '', vm: '', size: '' });
+  const defaults = () => {
+    const roles = {};
+    CAST.forEach(([id, , , sk]) => {
+      roles[id] = { text: [emptySlot(), emptySlot()], skill: sk ? [emptySlot(), emptySlot()] : [] };
+    });
+    return { settings: { remember: true, useProxy: true, free: true }, roles };
+  };
+
+  let cfg = defaults();
+  const ST = {}; // status terakhir tiap slot (hanya di memori)
+
+  function readStore() {
+    for (const s of [() => localStorage, () => sessionStorage]) {
+      try { const v = s().getItem(STORE); if (v) return JSON.parse(v); } catch (e) { /* abaikan */ }
+    }
+    return null;
+  }
+  function mergeInto(target, src) {
+    if (!src || typeof src !== 'object') return;
+    if (src.settings) ['remember', 'useProxy', 'free'].forEach(k => { if (typeof src.settings[k] === 'boolean') target.settings[k] = src.settings[k]; });
+    CAST.forEach(([id]) => {
+      const r = src.roles && src.roles[id];
+      if (!r) return;
+      ['text', 'skill'].forEach(sec => {
+        (target.roles[id][sec] || []).forEach((slot, i) => {
+          const o = r[sec] && r[sec][i];
+          if (!o) return;
+          ['p', 'model', 'key', 'base', 'vf', 'vm', 'size'].forEach(f => { if (typeof o[f] === 'string') slot[f] = o[f]; });
+        });
+      });
+    });
+  }
+  function persist() {
+    const s = JSON.stringify(cfg);
+    try {
+      if (cfg.settings.remember) { localStorage.setItem(STORE, s); sessionStorage.removeItem(STORE); }
+      else { sessionStorage.setItem(STORE, s); localStorage.removeItem(STORE); }
+    } catch (e) { /* penyimpanan diblokir: tetap jalan di memori */ }
+  }
+  mergeInto(cfg, readStore());
+
+  /* ---------- util ---------- */
+  const base = s => (s.base || BASES[s.p] || '').replace(/\/+$/, '');
+  function ready(s, kind) {
+    if (!s || !s.p || !s.key) return false;
+    if (kind === 'video') return false; // adapter video menyusul (tahap 2)
+    if ((s.p === 'custom') && !s.base) return false;
+    if ((kind === 'text' || kind === 'image') && !s.model) return false;
+    return true;
+  }
+  const kindOf = (role, sec) => (sec === 'text' ? 'text' : SKILL[role]);
+  const stKey = (role, sec, i) => role + '.' + sec + '.' + i;
+  const setSt = (role, sec, i, t, msg) => { ST[stKey(role, sec, i)] = { t, msg: msg || '', at: Date.now() }; };
+  function mkErr(status, text) {
+    let msg = String(text || '').slice(0, 300);
+    try { const j = JSON.parse(text); msg = (j.error && (j.error.message || j.error)) || j.message || j.detail || msg; } catch (e) { /* teks biasa */ }
+    if (typeof msg !== 'string') msg = JSON.stringify(msg).slice(0, 300);
+    return Object.assign(new Error('HTTP ' + status + ': ' + msg), { status });
+  }
+  function classify(e) {
+    const s = e && e.status, m = String((e && e.message) || '');
+    if (s === 401 || s === 403) return 'bad';
+    if (s === 402 || s === 429 || /credit|quota|balance|insufficient|kredit|kuota/i.test(m)) return 'quota';
+    return 'err';
+  }
+  const note = msg => { const el = document.getElementById('stat'); if (el) el.textContent = msg; };
+  const b64ToBuf = b64 => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
+
+  /* ---------- HTTP: lewat /api/proxy bila ada, kalau tidak langsung ---------- */
+  async function http(url, o = {}) {
+    const method = o.method || 'POST', type = o.type || 'json';
+    const bodyStr = o.body == null ? null : (typeof o.body === 'string' ? o.body : JSON.stringify(o.body));
+    const headers = Object.assign({}, o.headers || {});
+    if (bodyStr != null && !headers['content-type'] && !headers['Content-Type']) headers['content-type'] = 'application/json';
+
+    if (cfg.settings.useProxy && /^https?:$/.test(location.protocol)) {
+      let j = null;
+      try {
+        const r = await fetch('/api/proxy', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ url, method, headers, body: bodyStr, responseType: type })
+        });
+        if (r.ok) j = await r.json();
+      } catch (e) { j = null; }
+      if (j && typeof j.status === 'number') {
+        if (j.status >= 400) throw mkErr(j.status, j.text);
+        if (type === 'binary') return b64ToBuf(j.b64 || '');
+        if (type === 'text') return j.text || '';
+        try { return JSON.parse(j.text); } catch (e) { throw new Error('Balasan bukan JSON: ' + String(j.text).slice(0, 120)); }
+      }
+      // proxy tidak tersedia -> lanjut langsung dari browser
+    }
+    const h = Object.assign({}, headers);
+    if (/^https:\/\/api\.anthropic\.com\//.test(url)) h['anthropic-dangerous-direct-browser-access'] = 'true';
+    const r = await fetch(url, { method, headers: h, body: bodyStr == null ? undefined : bodyStr });
+    if (!r.ok) throw mkErr(r.status, await r.text());
+    if (type === 'binary') return await r.arrayBuffer();
+    if (type === 'text') return await r.text();
+    return await r.json();
+  }
+
+  /* ---------- adapter penyedia ---------- */
+  const A = {
+    async text(s, prompt) {
+      if (s.p === 'anthropic') {
+        const d = await http('https://api.anthropic.com/v1/messages', {
+          headers: { 'x-api-key': s.key, 'anthropic-version': '2023-06-01' },
+          body: { model: s.model, max_tokens: 2048, messages: [{ role: 'user', content: prompt }] }
+        });
+        return (d.content || []).map(c => c.text || '').join('').trim();
+      }
+      if (s.p === 'gemini') {
+        const d = await http('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(s.model) + ':generateContent', {
+          headers: { 'x-goog-api-key': s.key },
+          body: { contents: [{ parts: [{ text: prompt }] }] }
+        });
+        return (((d.candidates || [])[0] || {}).content || { parts: [] }).parts.map(p => p.text || '').join('').trim();
+      }
+      const d = await http(base(s) + '/chat/completions', {
+        headers: { Authorization: 'Bearer ' + s.key },
+        body: { model: s.model, messages: [{ role: 'user', content: prompt }] }
+      });
+      const c = d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content;
+      return (Array.isArray(c) ? c.map(x => x.text || '').join('') : (c || '')).trim();
+    },
+    async voice(s, text, fem) {
+      let ab;
+      if (s.p === 'elevenlabs') {
+        const v = (fem ? s.vf : s.vm) || (fem ? '21m00Tcm4TlvDq8ikWAM' : 'pNInz6obpgDQGcFmaJgB');
+        ab = await http('https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(v) + '?output_format=mp3_44100_128', {
+          headers: { 'xi-api-key': s.key, accept: 'audio/mpeg' },
+          body: { text, model_id: s.model || 'eleven_multilingual_v2' }, type: 'binary'
+        });
+      } else {
+        ab = await http(base(s) + '/audio/speech', {
+          headers: { Authorization: 'Bearer ' + s.key },
+          body: { model: s.model || 'tts-1', input: text, voice: (fem ? s.vf : s.vm) || (fem ? 'nova' : 'onyx'), response_format: 'mp3' }, type: 'binary'
+        });
+      }
+      return await AIPipeline.audioCtx().decodeAudioData(ab);
+    },
+    async image(s, prompt) {
+      const d = await http(base(s) + '/images/generations', {
+        headers: { Authorization: 'Bearer ' + s.key },
+        body: { model: s.model, prompt, n: 1, size: s.size || '1024x1536' }
+      });
+      const it = d.data && d.data[0];
+      if (!it) throw new Error('Balasan gambar kosong');
+      const src = it.b64_json ? 'data:image/png;base64,' + it.b64_json : it.url;
+      return await new Promise((res, rej) => {
+        const im = new Image(); im.crossOrigin = 'anonymous';
+        im.onload = () => res(im); im.onerror = () => rej(new Error('Gambar tidak bisa dimuat'));
+        im.src = src;
+      });
+    }
+  };
+
+  /* ---------- eksekusi dengan cadangan otomatis ---------- */
+  async function run(role, sec, kind, fn) {
+    const slots = (cfg.roles[role] && cfg.roles[role][sec]) || [];
+    const name = (CAST.find(c => c[0] === role) || [role, role])[1];
+    for (let i = 0; i < slots.length; i++) {
+      const s = slots[i];
+      if (!ready(s, kind)) continue;
+      try {
+        const r = await fn(s);
+        if (r != null && r !== '') { setSt(role, sec, i, 'ok', 'Berhasil'); return r; }
+        setSt(role, sec, i, 'err', 'Balasan kosong');
+      } catch (e) {
+        const t = classify(e);
+        setSt(role, sec, i, t, e.message);
+        console.warn('[AIRouter]', role, sec, i, e);
+        const nxt = slots.slice(i + 1).some(x => ready(x, kind));
+        const why = t === 'quota' ? 'kredit/kuota habis' : t === 'bad' ? 'API key ditolak' : 'error';
+        note(name + ': ' + PNAME[s.p] + ' ' + why + (nxt ? ', pindah ke cadangan…' : '.'));
+        if (window.off && off.say) off.say(role, nxt ? 'Pindah ke cadangan' : 'Penyedia gagal');
+      }
+    }
+    return null;
+  }
+  const activeCount = (role, sec) => ((cfg.roles[role] && cfg.roles[role][sec]) || []).filter(s => ready(s, kindOf(role, sec))).length;
+
+  const AIRouter = {
+    text: (role, prompt) => run(role, 'text', 'text', s => A.text(s, prompt)),
+    image: (role, prompt) => run(role, 'skill', 'image', s => A.image(s, prompt)),
+    voice: (role, text, fem) => run(role, 'skill', 'voice', s => A.voice(s, text, fem)),
+    // true bila boleh memakai AI gratis bawaan (selalu true kalau belum ada penyedia berbayar yang siap)
+    freeAllowed: (role, sec = 'text') => cfg.settings.free || activeCount(role, sec) === 0,
+    label(role, sec, fallback) {
+      const s = ((cfg.roles[role] && cfg.roles[role][sec]) || []).find(x => ready(x, kindOf(role, sec)));
+      return s ? PNAME[s.p].replace(/ \(.*\)$/, '') : fallback;
+    },
+    _cfg: () => cfg, _http: http, _adapters: A
+  };
+  window.AIRouter = AIRouter;
+
+  /* ---------- panel pengaturan ---------- */
+  let built = false, dlg = null;
+  const q = (el, sel) => el.querySelector(sel);
+
+  function chipText(role) {
+    const R = cfg.roles[role];
+    const act = [];
+    ['text', 'skill'].forEach(sec => (R[sec] || []).forEach((s, i) => { if (ready(s, kindOf(role, sec))) act.push([sec, i]); }));
+    if (!act.length) return '⚪ gratis';
+    const bad = act.map(([sec, i]) => ST[stKey(role, sec, i)]).filter(Boolean).find(x => x.t === 'bad' || x.t === 'quota');
+    if (bad) return bad.t === 'bad' ? '🔴 key ditolak' : '🟠 kredit habis';
+    return '🟢 ' + act.length + ' penyedia';
+  }
+  function refreshChips() {
+    if (!dlg) return;
+    CAST.forEach(([id]) => { const c = q(dlg, '[data-chip="' + id + '"]'); if (c) c.textContent = chipText(id); });
+  }
+  function hint(kind, p) {
+    if (kind === 'voice') return p === 'elevenlabs' ? 'eleven_multilingual_v2 (boleh kosong)' : 'tts-1 (boleh kosong)';
+    if (p === 'classai') return 'ID model, mis. claude-sonnet-5 (lihat Model catalog)';
+    return 'nama model';
+  }
+
+  function slotHTML(role, sec, i, kind) {
+    const opts = '<option value="">— tidak dipakai —</option>' + PROVIDERS[kind].map(p => '<option value="' + p + '">' + PNAME[p] + '</option>').join('');
+    const voice = kind === 'voice'
+      ? '<label>Voice ID putri<input data-f="vf" placeholder="kosong = bawaan"></label><label>Voice ID putra<input data-f="vm" placeholder="kosong = bawaan"></label>' : '';
+    const size = kind === 'image' ? '<label>Ukuran gambar<input data-f="size" placeholder="1024x1536"></label>' : '';
+    const note = kind === 'video' ? '<div class="full aiOut">Adapter video menyusul setelah dokumentasi API dilihat (tahap 2). Key bisa disimpan sekarang.</div>' : '';
+    return '<div class="aiSlot" data-role="' + role + '" data-sec="' + sec + '" data-i="' + i + '" data-kind="' + kind + '">' +
+      '<label class="full">' + (i === 0 ? 'Utama' : 'Cadangan') + ' · Penyedia<select data-f="p">' + opts + '</select></label>' +
+      '<label>Model<input data-f="model" autocomplete="off"></label>' +
+      '<label>API key<span class="aiKey"><input data-f="key" type="password" autocomplete="off" spellcheck="false"><button type="button" class="s" data-act="eye" title="Lihat/sembunyikan">👁</button></span></label>' +
+      '<label class="full" data-wrap="base">Base URL (alamat API)<input data-f="base" placeholder="https://contoh.com/v1"></label>' +
+      voice + size + note +
+      '<div class="full"><button type="button" class="s" data-act="test" style="margin:0">Tes koneksi</button> <span class="aiOut" data-out></span></div>' +
+      '</div>';
+  }
+
+  function fillSlot(el) {
+    const role = el.dataset.role, sec = el.dataset.sec, i = +el.dataset.i, kind = el.dataset.kind;
+    const s = cfg.roles[role][sec][i];
+    el.querySelectorAll('[data-f]').forEach(inp => { inp.value = s[inp.dataset.f] || ''; });
+    const w = q(el, '[data-wrap="base"]'); if (w) w.style.display = s.p === 'custom' ? '' : 'none';
+    const m = q(el, '[data-f="model"]'); if (m) m.placeholder = hint(kind, s.p);
+    const st = ST[stKey(role, sec, i)], out = q(el, '[data-out]');
+    if (out && st && st.t !== 'ok') out.textContent = '⚠️ ' + st.msg; else if (out && st) out.textContent = '✅ terakhir berhasil';
+  }
+
+  async function testSlot(el) {
+    const role = el.dataset.role, sec = el.dataset.sec, i = +el.dataset.i, kind = el.dataset.kind;
+    const s = cfg.roles[role][sec][i], out = q(el, '[data-out]');
+    if (kind === 'video') { out.textContent = 'Video: adapter menyusul (tahap 2).'; return; }
+    if (!ready(s, kind)) { out.textContent = 'Lengkapi penyedia, model, dan API key dulu.'; return; }
+    out.textContent = 'Menguji…';
+    try {
+      if (kind === 'text') {
+        const r = await A.text(s, 'Balas hanya dengan satu kata: OK');
+        out.textContent = '✅ Balasan: ' + String(r).slice(0, 60);
+      } else if (kind === 'voice') {
+        const b = await A.voice(s, 'Halo, ini tes suara.', true);
+        const c = AIPipeline.audioCtx(), src = c.createBufferSource();
+        src.buffer = b; src.connect(c.destination); src.start();
+        out.textContent = '✅ Suara berhasil (' + b.duration.toFixed(1) + ' detik)';
+      } else if (kind === 'image') {
+        if (!confirm('Tes gambar memakai kredit penyedia. Lanjut?')) { out.textContent = 'Dibatalkan.'; return; }
+        const im = await A.image(s, 'a red apple on a wooden table, simple flat illustration');
+        out.textContent = '✅ Gambar berhasil (' + im.width + '×' + im.height + ')';
+      }
+      setSt(role, sec, i, 'ok', 'Berhasil');
+    } catch (e) {
+      setSt(role, sec, i, classify(e), e.message);
+      out.textContent = '❌ ' + e.message;
+    }
+    refreshChips();
+  }
+
+  function build() {
+    const css = document.createElement('style');
+    css.textContent =
+      '#dAI{width:min(780px,96vw);max-height:94vh}' +
+      '#dAI .aiNote{margin:0 0 10px;font-size:12.5px;color:var(--mut);line-height:1.5}' +
+      '#dAI .aiGlobal{display:grid;gap:7px;padding:10px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--bd);font-size:13px;margin-bottom:10px}' +
+      '#dAI .aiGlobal label{display:flex;gap:8px;align-items:center;font-weight:600}' +
+      '#dAI input[type=checkbox]{width:auto;padding:0;flex:none}' +
+      '#aiCards{max-height:50vh;overflow:auto;display:grid;gap:8px;padding-right:2px}' +
+      '.aiCard{border:1px solid var(--bd);border-radius:14px;background:var(--bg)}' +
+      '.aiCard>summary{cursor:pointer;padding:10px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;list-style:none}' +
+      '.aiCard>summary::-webkit-details-marker{display:none}' +
+      '.aiDesc{font-size:12px;color:var(--mut);flex:1;min-width:120px}' +
+      '.aiChip{font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;border:1px solid var(--bd);background:var(--card);white-space:nowrap}' +
+      '.aiBody{padding:0 12px 12px;display:grid;gap:8px}' +
+      '.aiBody h4{margin:6px 0 2px;font-size:11.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--mut)}' +
+      '.aiSlot{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px;border:1px dashed var(--bd);border-radius:10px}' +
+      '.aiSlot .full{grid-column:1/-1}' +
+      '.aiSlot label{font-size:11px;font-weight:700;color:var(--mut);display:grid;gap:3px}' +
+      '.aiSlot input,.aiSlot select{padding:7px 9px;font-size:12.5px;width:100%}' +
+      '.aiKey{display:flex;gap:4px}.aiKey button{margin:0;padding:6px 9px}' +
+      '.aiOut{font-size:12px;color:var(--mut);word-break:break-word}' +
+      '.aiFoot{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;align-items:center}' +
+      '@media(max-width:560px){.aiSlot{grid-template-columns:1fr}}';
+    document.head.appendChild(css);
+
+    dlg = document.createElement('dialog');
+    dlg.id = 'dAI';
+    const cards = CAST.map(([id, nm, desc, sk]) => {
+      const sections = '<h4>Otak (chat &amp; teks)</h4>' + [0, 1].map(i => slotHTML(id, 'text', i, 'text')).join('') +
+        (sk ? '<h4>' + SKILL_TITLE[sk] + '</h4>' + [0, 1].map(i => slotHTML(id, 'skill', i, sk)).join('') : '');
+      return '<details class="aiCard"><summary><b>' + nm + '</b><span class="aiDesc">' + desc + '</span><span class="aiChip" data-chip="' + id + '"></span></summary><div class="aiBody">' + sections + '</div></details>';
+    }).join('');
+    dlg.innerHTML =
+      '<h2>⚙️ Pengaturan AI per Karakter</h2>' +
+      '<p class="aiNote">Tiap karakter bisa memakai AI dan API key sendiri. Kalau penyedia <b>Utama</b> gagal (key salah atau kredit habis), otomatis pindah ke <b>Cadangan</b>. Kosongkan semua untuk memakai AI gratis bawaan.</p>' +
+      '<div class="aiGlobal">' +
+      '<label><input type="checkbox" id="aiRemember"> Ingat key di browser ini (kalau mati: hanya selama tab terbuka)</label>' +
+      '<label><input type="checkbox" id="aiProxy"> Lewat server Vercel (/api/proxy), disarankan</label>' +
+      '<label><input type="checkbox" id="aiFree"> Pakai AI gratis (Puter / Pollinations) sebagai cadangan terakhir</label>' +
+      '</div>' +
+      '<div id="aiCards">' + cards + '</div>' +
+      '<div class="aiFoot"><button type="button" class="s" id="aiExp">⬇️ Ekspor (tanpa key)</button><button type="button" class="s" id="aiImp">⬆️ Impor</button>' +
+      '<input type="file" id="aiImpF" accept=".json,application/json" hidden><button type="button" class="s" id="aiWipe">🗑️ Hapus semua key</button><button type="button" id="aiClose">Selesai</button></div>' +
+      '<p class="aiNote" style="margin:8px 0 0">🔒 Key hanya tersimpan di browser ini, tidak di kode dan tidak di server. Jangan dipakai di komputer bersama.</p>';
+    document.body.appendChild(dlg);
+
+    dlg.addEventListener('input', ev => {
+      const f = ev.target.dataset && ev.target.dataset.f;
+      const slot = ev.target.closest && ev.target.closest('.aiSlot');
+      if (!f || !slot) return;
+      cfg.roles[slot.dataset.role][slot.dataset.sec][+slot.dataset.i][f] = ev.target.value.trim();
+      if (f === 'p') fillSlot(slot);
+      persist(); refreshChips();
+    });
+    dlg.addEventListener('click', ev => {
+      const b = ev.target.closest && ev.target.closest('[data-act]');
+      if (!b) return;
+      const slot = b.closest('.aiSlot');
+      if (b.dataset.act === 'eye') { const k = q(slot, '[data-f="key"]'); k.type = k.type === 'password' ? 'text' : 'password'; }
+      if (b.dataset.act === 'test') testSlot(slot);
+    });
+
+    const g = id => dlg.querySelector('#' + id);
+    g('aiRemember').onchange = e => { cfg.settings.remember = e.target.checked; persist(); };
+    g('aiProxy').onchange = e => { cfg.settings.useProxy = e.target.checked; persist(); };
+    g('aiFree').onchange = e => { cfg.settings.free = e.target.checked; persist(); };
+    g('aiClose').onclick = () => dlg.close();
+    g('aiWipe').onclick = () => {
+      if (!confirm('Hapus semua API key yang tersimpan di browser ini?')) return;
+      CAST.forEach(([id]) => ['text', 'skill'].forEach(sec => cfg.roles[id][sec].forEach(s => { s.key = ''; })));
+      persist(); syncUI();
+    };
+    g('aiExp').onclick = () => {
+      const c = JSON.parse(JSON.stringify(cfg));
+      CAST.forEach(([id]) => ['text', 'skill'].forEach(sec => c.roles[id][sec].forEach(s => { s.key = ''; })));
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(c, null, 2)], { type: 'application/json' }));
+      a.download = 'allza-pengaturan-ai.json'; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    };
+    g('aiImp').onclick = () => g('aiImpF').click();
+    g('aiImpF').onchange = async e => {
+      const f = e.target.files[0]; e.target.value = '';
+      if (!f) return;
+      try {
+        const src = JSON.parse(await f.text());
+        const fresh = defaults();
+        mergeInto(fresh, src);
+        // key tidak ikut di berkas ekspor: pertahankan key lama bila penyedianya sama
+        CAST.forEach(([id]) => ['text', 'skill'].forEach(sec => fresh.roles[id][sec].forEach((s, i) => {
+          const old = cfg.roles[id][sec][i];
+          if (!s.key && old && old.p === s.p) s.key = old.key;
+        })));
+        cfg = fresh; persist(); syncUI();
+      } catch (err) { alert('Berkas tidak valid: ' + err.message); }
+    };
+    built = true;
+  }
+
+  function syncUI() {
+    dlg.querySelector('#aiRemember').checked = cfg.settings.remember;
+    dlg.querySelector('#aiProxy').checked = cfg.settings.useProxy;
+    dlg.querySelector('#aiFree').checked = cfg.settings.free;
+    dlg.querySelectorAll('.aiSlot').forEach(fillSlot);
+    refreshChips();
+  }
+  function open() {
+    if (!built) build();
+    syncUI();
+    dlg.showModal();
+  }
+  AIRouter.open = open;
+
+  const btn = document.getElementById('aiSetBtn');
+  if (btn) btn.onclick = open;
+})();
