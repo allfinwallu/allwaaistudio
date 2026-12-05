@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kantor AI Video Studio</title>
+<title>Kantor AI Video Studio 3D</title>
 <style>
 :root{--bg:#fff8ee;--card:#fff;--tx:#2b2540;--mut:#6b6485;--ac:#ff7a3d;--bd:#eadfce}
 @media(prefers-color-scheme:dark){:root{--bg:#1b1830;--card:#272344;--tx:#f1ecff;--mut:#b2abd1;--bd:#3a3560}}
@@ -9,7 +9,10 @@
 header{padding:14px 16px 0}h1{margin:0;font-size:22px}header p{margin:2px 0 0;color:var(--mut);font-size:13px}
 main{max-width:980px;margin:0 auto;padding:12px 16px 28px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px;margin-bottom:12px}
-#o{width:100%;height:auto;display:block;border-radius:12px}
+.stage{position:relative;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#e8f0f8;touch-action:none}
+#o{width:100%;height:100%;display:block}
+.cam-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--mut);flex-wrap:wrap}
+.cam-bar button{margin:0;padding:6px 10px;font-size:12px}
 input,textarea{width:100%;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font:inherit}
 textarea{min-height:170px}
 button,a.btn{display:inline-block;background:var(--ac);color:#fff;border:0;border-radius:10px;padding:10px 14px;font:inherit;font-weight:600;cursor:pointer;margin:8px 6px 0 0;text-decoration:none}
@@ -23,9 +26,12 @@ select{padding:9px;border-radius:10px;border:1px solid var(--bd);background:var(
 .vrow{border:1px solid var(--bd);border-radius:12px;padding:10px;margin-top:8px}.vp{font-size:12px;color:var(--mut);margin:6px 0;white-space:pre-wrap}.vrow .row{flex-wrap:wrap}
 video{width:100%;max-height:60vh;border-radius:12px;background:#000}
 </style></head><body>
-<header><h1>🏢 Kantor AI Video Studio <small style="font-size:12px;color:var(--ac)">v4.2</small></h1><p>Dari ide sampai video HD siap unduh. Dua titik cek: naskah dan video.</p></header>
+<header><h1>🏢 Kantor AI Video Studio <small style="font-size:12px;color:var(--ac)">v5.0 3D</small></h1><p>Kantor 3D interaktif (putar 360° &amp; zoom) + produksi video HD otomatis.</p></header>
 <main>
-<div class="card"><canvas id="o" width="1600" height="900"></canvas></div>
+<div class="card">
+ <div class="stage"><canvas id="o"></canvas></div>
+ <div class="cam-bar"><span>👆 Geser 1 jari: putar 360° · 🤏 Cubit: zoom · ✌️ 2 jari: geser</span><button class="s" id="resetCam">🔄 Reset Kamera</button></div>
+</div>
 <div class="card"><input id="topic" placeholder="Topik video, contoh: usaha barbershop"><button id="go">Mulai kerja</button><div class="opt"><label>Gaya <select id="style"></select></label><label>Musik <select id="mood"><option value="santai">Santai</option><option value="semangat">Semangat</option><option value="tenang">Tenang</option><option value="tanpa">Tanpa musik</option></select></label></div><div id="qline" style="font-size:12px;color:var(--mut);margin-top:6px"></div><div id="ideas"></div><div id="stat"></div></div>
 </main>
 
@@ -42,6 +48,8 @@ video{width:100%;max-height:60vh;border-radius:12px;background:#000}
 <div id="qedit"></div><button id="vpGo">Siapkan semua prompt</button><a class="btn" target="_blank" rel="noopener" href="https://gemini.google.com/app">Buka Gemini</a><button class="s" id="veoClose">Selesai</button>
 <div id="veoRows" style="max-height:44vh;overflow:auto"></div></dialog>
 
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="https://js.puter.com/v2/"></script>
 <script src="officeEngine.js"></script>
 <script src="aiPipeline.js"></script>
@@ -49,8 +57,9 @@ video{width:100%;max-height:60vh;border-radius:12px;background:#000}
 <script>
 const $=s=>document.querySelector(s),stat=t=>$('#stat').textContent=t;
 const off=new OfficeEngine($('#o'));off.start();
+$('#resetCam').onclick=()=>off.resetCamera();
 Object.keys(STYLES).forEach(k=>$('#style').add(new Option(k,k)));
-let topic='',idea='',S=[],busy=0; // S: [{text,prompt,img,clip,buf,who,dT,dI,dV}]
+let topic='',idea='',S=[],busy=0;
 const mk=(t,i=0)=>({text:t,who:['allfin','nurma'][i%2],dT:1,dI:1,dV:1}),GEN=k=>PRESENTERS[k].f?1:0;
 $('#style').onchange=()=>S.forEach(s=>s.dI=1);
 $('#go').onclick=async()=>{topic=$('#topic').value.trim();if(!topic)return $('#topic').focus();
