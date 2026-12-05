@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kantor AI Video Studio</title>
+<style>
+:root{--bg:#fff8ee;--card:#fff;--tx:#2b2540;--mut:#6b6485;--ac:#ff7a3d;--bd:#eadfce}
+@media(prefers-color-scheme:dark){:root{--bg:#1b1830;--card:#272344;--tx:#f1ecff;--mut:#b2abd1;--bd:#3a3560}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+header{padding:14px 16px 0}h1{margin:0;font-size:22px}header p{margin:2px 0 0;color:var(--mut);font-size:13px}
+main{max-width:980px;margin:0 auto;padding:12px 16px 28px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px;margin-bottom:12px}
+#o{width:100%;height:auto;display:block;border-radius:12px}
+input,textarea{width:100%;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font:inherit}
+textarea{min-height:170px}
+button,a.btn{display:inline-block;background:var(--ac);color:#fff;border:0;border-radius:10px;padding:10px 14px;font:inherit;font-weight:600;cursor:pointer;margin:8px 6px 0 0;text-decoration:none}
+button.s{background:var(--bd);color:var(--tx)}button:disabled{opacity:.5}
+.idea{display:block;width:100%;text-align:left;background:var(--bg);color:var(--tx);border:1px solid var(--bd)}
+#stat{font-size:13px;color:var(--mut);margin-top:8px;min-height:18px}
+dialog{border:0;border-radius:18px;padding:18px;width:min(560px,94vw);background:var(--card);color:var(--tx)}
+dialog::backdrop{background:rgba(20,15,40,.55)}dialog h2{margin:0 0 8px;font-size:18px}
+video{width:100%;max-height:60vh;border-radius:12px;background:#000}
+</style></head><body>
+<header><h1>🏢 Kantor AI Video Studio</h1><p>Dari ide sampai video siap unduh. Ada dua titik cek: naskah dan video.</p></header>
+<main>
+<div class="card"><canvas id="o" width="900" height="520"></canvas></div>
+<div class="card"><input id="topic" placeholder="Topik video, contoh: usaha barbershop"><button id="go">Mulai kerja</button><div id="ideas"></div><div id="stat"></div></div>
+</main>
+
+<dialog id="dS"><h2>✍️ Cek naskah (Allfin)</h2><p style="margin:0 0 6px;font-size:13px;color:var(--mut)">Satu baris = satu adegan. Boleh diedit.</p>
+<textarea id="txt"></textarea><button id="ok">Setujui &amp; produksi</button><button class="s" id="cancelS">Batal</button></dialog>
+
+<dialog id="dV"><h2>🎬 Cek video (Allfin)</h2><video id="v" controls playsinline></video>
+<a class="btn" id="dl" download>⬇️ Unduh video</a><button class="s" id="rv">Revisi</button><button class="s" id="closeV">Tutup</button>
+<div id="rvBox" hidden><input id="ins" placeholder="Instruksi revisi, contoh: lebih lucu dan singkat"><button id="rvGo">Nurma, tolong revisi</button></div></dialog>
+
+<script src="https://js.puter.com/v2/"></script>
+<script src="officeEngine.js"></script>
+<script src="aiPipeline.js"></script>
+<script src="videoRenderer.js"></script>
+<script>
+const $=s=>document.querySelector(s),stat=t=>$('#stat').textContent=t;
+const off=new OfficeEngine($('#o'));off.start();
+let topic='',idea='',scenes=[],run=0;
+$('#go').onclick=async()=>{topic=$('#topic').value.trim();if(!topic)return $('#topic').focus();
+ AIPipeline.audioCtx();$('#go').disabled=1;$('#ideas').textContent='';off.work('allfin','Silakan, tim!');off.work('rida','Cari ide…');stat('Rida mencari ide…');
+ const a=await AIPipeline.ideas(topic);off.rest('rida');off.rest('allfin');
+ a.forEach(s=>{const b=document.createElement('button');b.className='idea';b.textContent=s;b.onclick=()=>pick(s);$('#ideas').append(b)});stat('Pilih satu ide.');$('#go').disabled=0};
+async function pick(s){idea=s;$('#ideas').textContent='✅ '+s;off.work('ayi','Nulis naskah…');stat('Ayi menulis naskah…');
+ scenes=await AIPipeline.script(s,topic);off.rest('ayi');openScript()}
+function openScript(){$('#txt').value=scenes.join('\n');off.work('allfin','Cek naskah');stat('Menunggu persetujuan naskah.');$('#dS').showModal()}
+$('#cancelS').onclick=()=>{$('#dS').close();off.rest('allfin');stat('Dibatalkan.')};
+$('#ok').onclick=async()=>{scenes=$('#txt').value.split('\n').map(s=>s.trim()).filter(Boolean);if(!scenes.length)return;$('#dS').close();off.rest('allfin');await produce()};
+async function produce(){const id=++run;try{
+ off.work('sarmain','Storyboard…');stat('Sarmain menyusun storyboard…');const sb=await AIPipeline.storyboard(scenes);off.rest('sarmain');
+ off.work('ikhsan','Gambar 0');const imgs=await AIPipeline.images(sb,(i,n)=>{off.say('ikhsan',`Gambar ${i}/${n}`);stat(`Ikhsan membuat gambar ${i}/${n} (Pollinations)…`)});off.rest('ikhsan');
+ off.work('syifa','Rekam suara');const bufs=await AIPipeline.voice(scenes,(i,n)=>{off.say('syifa',`Suara ${i}/${n}`);stat(`Syifa membuat suara ${i}/${n} (Puter.js)…`)});off.rest('syifa');
+ off.work('bima','Render 0%');const data=scenes.map((t,i)=>({text:t,img:imgs[i],buf:bufs[i]}));
+ const miss=imgs.filter(x=>!x).length+bufs.filter(x=>!x).length;
+ const{blob,ext}=await new VideoRenderer().render(data,p=>{off.say('bima','Render '+p+'%');stat('Bima merender video '+p+'%…')});off.rest('bima');
+ const url=URL.createObjectURL(blob);$('#v').src=url;$('#dl').href=url;$('#dl').download='video-kantor-ai.'+ext;$('#rvBox').hidden=true;
+ stat(miss?`Video jadi. ${miss} gambar/suara gagal dibuat dan diganti cadangan.`:'Video jadi!');off.work('allfin','Cek video');$('#dV').showModal();
+}catch(e){console.error(e);['sarmain','ikhsan','syifa','bima'].forEach(k=>off.rest(k));stat('Gagal: '+e.message)}}
+$('#closeV').onclick=()=>{$('#dV').close();off.rest('allfin')};
+$('#rv').onclick=()=>{$('#rvBox').hidden=false;$('#ins').focus()};
+$('#rvGo').onclick=async()=>{const q=$('#ins').value.trim();if(!q)return;$('#dV').close();off.work('nurma','Merevisi…');stat('Nurma merevisi naskah…');
+ const a=await AIPipeline.revise(scenes,q);off.rest('nurma');if(a)scenes=a;else stat('Revisi AI gagal, edit naskah manual.');openScript()};
+</script></body></html>
