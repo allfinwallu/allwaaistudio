@@ -163,6 +163,7 @@
 <div class="chips" id="pkTags"></div>
 <div class="row" style="flex-wrap:wrap"><span class="hint" id="pkCount" style="flex:1"></span><button class="s" id="pkRegen" style="margin:0">🔄 Buat ulang (AI)</button><button class="s" id="pkCopy" style="margin:0">📋 Salin caption</button></div>
 <h3>Posting</h3>
+<p class="hint" id="pkWarn" style="color:#b45309;font-weight:700"></p>
 <button id="pkPost" style="width:100%;font-size:15px;padding:14px">📲 Kirim ke TikTok</button>
 <p class="hint" id="pkHelp"></p><p class="hint" id="pkMsg" style="color:var(--ac2);font-weight:700"></p></div>
 <button class="s" id="pkClose">Tutup</button>`;
@@ -235,6 +236,8 @@
     $('#pkHelp').textContent = isMobile
       ? 'HP: caption disalin otomatis, lalu lembar Bagikan terbuka — pilih TikTok. Setelah itu tempel caption di kolom deskripsi.'
       : 'Komputer: video diunduh, caption disalin, lalu halaman unggah TikTok dibuka. Pilih file video yang baru diunduh, lalu tempel caption. (TikTok tidak mengizinkan app lain mengisi caption langsung.)';
+    const cod = String(o.blob.codec || ''), bad = st.ext === 'webm' || (cod && !/avc1|h264/i.test(cod));
+    $('#pkWarn').textContent = bad ? '⚠️ Video ini direkam dengan ' + (st.ext === 'webm' ? 'format WebM' : 'codec ' + (cod.split('codecs=')[1] || 'non-H.264').split(',')[0]) + ', bukan H.264. TikTok sering menampilkannya patah-patah di menu edit. Render ulang memakai Chrome terbaru di HP Android atau Safari di iPhone, atau pakai Chrome biasa (bukan versi aplikasi/Electron tanpa H.264).' : '';
     const cv = $('#pkCv'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
     d.querySelector('#pkTpl').onchange = redraw;
     $('#pkTitle').oninput = redraw;

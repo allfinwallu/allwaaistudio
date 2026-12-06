@@ -139,13 +139,16 @@ class VideoRenderer{
   if(ctx.state==='suspended'){try{await Promise.race([ctx.resume(),new Promise(r=>setTimeout(r,800))])}catch(e){}}
   const dst=ctx.createMediaStreamDestination();
   const durs=scenes.map(s=>window.sceneDur(s)),total=durs.reduce((a,b)=>a+b,0);
-  const st=cv.captureStream(30);
-  const mt=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
+  // Frame dikirim manual tiap 33 ms (30 fps tetap) supaya jarak antar frame rata -> tidak patah di editor TikTok/CapCut
+  const manual=typeof CanvasCaptureMediaStreamTrack!=='undefined'&&!!CanvasCaptureMediaStreamTrack.prototype.requestFrame;
+  const st=cv.captureStream(manual?0:30),vt=st.getVideoTracks()[0];
+  // Utamakan H.264 (avc1) karena satu-satunya codec yang mulus di editor TikTok; 'video/mp4' polos bisa berisi VP9/AV1 yang patah-patah
+  const mt=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1.4D401E,mp4a.40.2','video/mp4;codecs=avc1.64001F,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
   if(!mt)throw new Error('Browser tidak mendukung MediaRecorder');
   dst.stream.getAudioTracks().forEach(t=>st.addTrack(t));
   let rc;
-  try{rc=new MediaRecorder(st,{mimeType:mt,videoBitsPerSecond:6e6})}
-  catch(e){rc=new MediaRecorder(st,{mimeType:mt})}
+  try{rc=new MediaRecorder(st,{mimeType:mt,videoBitsPerSecond:6e6,audioBitsPerSecond:128000,videoKeyFrameIntervalDuration:1000})}
+  catch(e){try{rc=new MediaRecorder(st,{mimeType:mt,videoBitsPerSecond:6e6})}catch(e2){rc=new MediaRecorder(st,{mimeType:mt})}}
   const ch=[];rc.ondataavailable=e=>e.data.size&&ch.push(e.data);
   const stopped=new Promise(r=>rc.onstop=r);
   rc.start(250);
@@ -156,20 +159,23 @@ class VideoRenderer{
    this.music(ctx,dst,t0,total,opt.mood);
    let acc=0;scenes.forEach((s,i)=>{if(s.buf){const b=ctx.createBufferSource();b.buffer=s.buf;b.connect(dst);b.start(t0+acc+.2)}acc+=durs[i]});
   }
-  let cur=-1;
+  let cur=-1,lastDraw=0;
   await new Promise(res=>{const f=()=>{
    const e=useAudioClock?(ctx.currentTime-t0):((performance.now()-perfT0)/1000);
    if(e>=total)return res();
+   const now=performance.now();if(manual&&now-lastDraw<29){requestAnimationFrame(f);return}lastDraw=now;
    if(e>=0){let i=0,a=0;while(i<scenes.length-1&&e>=a+durs[i]){a+=durs[i];i++}
     if(i!==cur){if(cur>=0&&scenes[cur].clip)scenes[cur].clip.pause();cur=i;const c=scenes[i].clip;if(c){c.currentTime=scenes[i].clipStart||0;c.play().catch(()=>{})}}
     this.draw(g,scenes[i],i,scenes.length,(e-a)/durs[i],e-a,e)}
+   if(manual&&vt&&vt.requestFrame)vt.requestFrame();
    onP&&onP(Math.min(99,Math.max(0,e/total*100|0)));
    requestAnimationFrame(f)};f()});
   await new Promise(r=>setTimeout(r,400));
+  if(manual&&vt&&vt.requestFrame)vt.requestFrame();
   scenes.forEach(s=>s.clip&&s.clip.pause());
   rc.stop();await stopped;
   st.getTracks().forEach(t=>t.stop());
   if(ownCtx&&ctx.state!=='closed')ctx.close();
-  const ext=mt.includes('mp4')?'mp4':'webm';return{blob:new Blob(ch,{type:mt.split(';')[0]}),ext}}
+  const real=rc.mimeType||mt,ext=real.includes('mp4')?'mp4':'webm',blob=new Blob(ch,{type:real.split(';')[0]});try{blob.codec=real}catch(e){}return{blob,ext}}
 }
 window.VideoRenderer=VideoRenderer;window.PRESENTERS=PRESENTERS;

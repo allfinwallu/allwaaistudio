@@ -96,3 +96,7 @@ Menu **Teks** kini punya grup *Gaya subtitle lainnya* (12 gaya: Karaoke kuning, 
 Minimalis, Mesin ketik, Warna-warni, Berita, Memantul, Garis bawah bergerak) di samping 3 pilihan lama. Tombol **🎨 Pratinjau** membuka galeri contoh yang bergerak;
 ketuk satu gaya untuk memakainya. Pilihan diingat di perangkat. Berlaku untuk mode biasa maupun animasi 2D, serta Studio Sambung (menu Teks-nya ikut).
 Berkas baru: `subtitleStyles.js`. Perubahan kecil: `videoRenderer.js` (1 baris), `toonEngine.js` (1 baris), `index.html`, `sw.js` (`allwa-v4`).
+
+## 🎞️ Video patah-patah di editor TikTok
+Perekaman kini mengirim frame tepat 30 fps (jarak rata), memprioritaskan codec H.264 (`avc1`), dan meminta keyframe tiap 1 detik bila browser mendukung.
+Dialog TikTok menampilkan peringatan bila video terekam sebagai WebM/VP9/AV1 (tidak mulus di editor TikTok).
