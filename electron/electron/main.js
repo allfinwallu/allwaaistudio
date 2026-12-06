@@ -93,7 +93,7 @@ else {
   app.whenReady().then(() => {
     Menu.setApplicationMenu(null);
     protocol.handle(SCHEME, req => (new URL(req.url).pathname === '/api/proxy' ? handleProxy(req) : serveStatic(req)));
-    session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) => cb(['media', 'fullscreen', 'clipboard-sanitized-write'].includes(perm)));
+    session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) => cb(['media', 'fullscreen', 'clipboard-sanitized-write', 'clipboard-read'].includes(perm)));
     createWindow();
     app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
   });
