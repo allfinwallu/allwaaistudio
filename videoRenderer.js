@@ -1,4 +1,4 @@
-/* videoRenderer.js v4.3 (Script-Driven 3D Action Director + True Three.js 3D R6 Stage + Multi-Character Walk/Run/Interact/Lighting + Multi-Episode Series + 30FPS TikTok CFR + Subtitle Tonjolan 3D + 10 Instrumen & SFX + Thumbnail 3D) */
+/* videoRenderer.js v4.4 (Hybrid 3D WebGL + Anti-Blank 2.5D Isometric Stage Engine for iOS/iPadOS Safari + Script-Driven Action Director + 30FPS TikTok CFR + Subtitle Tonjolan 3D + 10 Instrumen & SFX + Thumbnail 3D) */
 const PRESENTERS = {
   allfin: { n: 'Allfin', col: '#2f6fed', hair: '#222', acc: 'tie' },
   nurma: { n: 'Nurma', col: '#e8559b', hj: 1, f: 1, acc: 'none' },
@@ -30,7 +30,7 @@ const MOODS = {
 const SK = '#f2c9a0';
 window.sceneDur = s => s.buf ? s.buf.duration + 0.55 : (s.clip && isFinite(s.clip.duration) && s.clip.duration >= 1 ? Math.min(s.clip.duration, 15) : (s.itt || s.dir3d ? 2.2 : 3.8));
 
-/* ===== SCRIPT-DRIVEN 3D CINEMATIC STAGE ENGINE (Three.js WebGL Offscreen Renderer) ===== */
+/* ===== SCRIPT-DRIVEN 3D CINEMATIC STAGE ENGINE (Three.js WebGL Offscreen Renderer + Pixel Validation) ===== */
 class R6Stage3D {
   constructor(w = 720, h = 1280) {
     this.w = w;
@@ -51,7 +51,6 @@ class R6Stage3D {
       this.scene = new THREE.Scene();
       this.camera = new THREE.PerspectiveCamera(48, w / h, 0.1, 140);
 
-      // Pencahayaan Dinamis (Ambient + Key Sun/Moon + Rim + Camera Fill)
       this.amb = new THREE.AmbientLight(0x94a3b8, 0.78);
       this.scene.add(this.amb);
 
@@ -71,7 +70,6 @@ class R6Stage3D {
       this.setGroup = new THREE.Group();
       this.scene.add(this.setGroup);
 
-      // Pemeran 3D R6 lengkap (Hero, Partner/Teman, Anak/Pelanggan, Antagonis/Watcher)
       this.hero = this.buildR6Rig({ shirt: 0x0d9488, pants: 0x1e293b, skin: 0xf2c9a0, hair: 0x18181b, streak: true });
       this.friend = this.buildR6Rig({ shirt: 0xf97316, pants: 0x1d4ed8, skin: 0xf2c9a0, hair: 0xfacc15, scarf: 0x38bdf8 });
       this.kid = this.buildR6Rig({ shirt: 0xfde047, pants: 0x3b82f6, skin: 0xf2c9a0, hair: 0x78350f, scale: 0.82 });
@@ -81,7 +79,6 @@ class R6Stage3D {
       this.currentSet = '';
       this.ok = true;
     } catch (e) {
-      console.warn('WebGL 3D fallback ke 2D:', e);
       this.ok = false;
     }
   }
@@ -185,19 +182,15 @@ class R6Stage3D {
     const matShirt = new THREE.MeshStandardMaterial({ color: cfg.shirt || 0x0d9488, roughness: 0.65 });
     const matPants = new THREE.MeshStandardMaterial({ color: cfg.pants || 0x1e293b, roughness: 0.7 });
 
-    // Pivot kaki di pinggul agar ayunan langkah natural
     const legGeo = new THREE.BoxGeometry(0.95, 2.0, 0.95);
     legGeo.translate(0, -1.0, 0);
     const legL = new THREE.Mesh(legGeo, matPants);
     legL.position.set(-0.5, 2.0, 0);
-    legL.castShadow = true;
     const legR = new THREE.Mesh(legGeo, matPants);
     legR.position.set(0.5, 2.0, 0);
-    legR.castShadow = true;
 
     const torso = new THREE.Mesh(new THREE.BoxGeometry(2.0, 2.0, 1.0), matShirt);
     torso.position.set(0, 3.0, 0);
-    torso.castShadow = true;
 
     if (cfg.scarf) {
       const scarf = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.42, 1.18), new THREE.MeshStandardMaterial({ color: cfg.scarf }));
@@ -209,17 +202,13 @@ class R6Stage3D {
     armGeo.translate(0, -0.85, 0);
     const armL = new THREE.Mesh(armGeo, cfg.watcher ? matShirt : matSkin);
     armL.position.set(-1.5, 3.85, 0);
-    armL.castShadow = true;
     const armR = new THREE.Mesh(armGeo, cfg.watcher ? matShirt : matSkin);
     armR.position.set(1.5, 3.85, 0);
-    armR.castShadow = true;
 
     const headGroup = new THREE.Group();
     headGroup.position.set(0, 4.68, 0);
 
     const head = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 1.25, 24), matSkin);
-    head.castShadow = true;
-
     const faceMat = new THREE.MeshBasicMaterial({ map: this.makeFaceTexture('neutral', !!cfg.watcher, 0), transparent: true });
     const facePlane = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 1.12), faceMat);
     facePlane.position.set(0, 0, 0.69);
@@ -261,7 +250,6 @@ class R6Stage3D {
     rig.faceMat.needsUpdate = true;
   }
 
-  /* Pencahayaan Dinamis mengikuti mood naskah */
   applyLighting(lightMood = 'night_horror') {
     const presets = {
       night_horror: { bg: 0x070b19, fog: 0x070b19, dens: 0.024, ambCol: 0x64748b, ambInt: 0.65, sunCol: 0x93c5fd, sunInt: 0.95, rimCol: 0x38bdf8, rimInt: 1.6 },
@@ -292,8 +280,6 @@ class R6Stage3D {
         new THREE.MeshStandardMaterial({ color: col, roughness: 0.78, emissive, emissiveIntensity: emissive ? 0.65 : 0 })
       );
       m.position.set(x, y, z);
-      m.receiveShadow = true;
-      m.castShadow = true;
       this.setGroup.add(m);
       return m;
     };
@@ -313,8 +299,6 @@ class R6Stage3D {
       addBox(28, 12, 0.6, 0xe2e8f0, 0, 6, -9);
       addBox(7.0, 2.2, 2.6, 0x78350f, 0, 1.1, -3.6);
       addBox(1.1, 1.3, 1.1, 0xffffff, 1.6, 2.85, -3.4);
-      addBox(0.9, 0.2, 0.9, 0x451a03, 1.6, 3.45, -3.4);
-      // Cermin / Layar Monitor di dinding
       addBox(4.5, 3.2, 0.2, 0x38bdf8, -3.5, 4.8, -8.6, 0x0284c7);
       addBox(4.5, 3.2, 0.2, 0x38bdf8, 3.5, 4.8, -8.6, 0x0284c7);
     } else if (setType === 'taman' || setType === 'siang') {
@@ -327,7 +311,6 @@ class R6Stage3D {
     } else if (setType === 'void') {
       addBox(34, 0.2, 34, 0x09090b, 0, -0.1, 0);
     } else {
-      // Jalan Kota + Trotoar + Rumah + Lampu Jalan + Menara Jam
       addBox(14, 0.4, 70, 0x1e293b, 0, -0.2, 0);
       addBox(6, 0.6, 70, 0x475569, -9.5, 0.1, 0);
       addBox(6, 0.6, 70, 0x475569, 9.5, 0.1, 0);
@@ -346,7 +329,6 @@ class R6Stage3D {
     }
   }
 
-  /* Gerakkan satu karakter R6 sesuai aksi naskah (walk, run, talk, look_back, point, panic, sit) */
   animateRig(rig, cfg, p, t, mo = 0) {
     rig.root.visible = true;
     rig.root.rotation.set(0, 0, 0);
@@ -394,7 +376,7 @@ class R6Stage3D {
       const swing = Math.sin(t * 8) * 0.45;
       rig.legL.rotation.x = swing;
       rig.legR.rotation.x = -swing;
-      rig.headGroup.rotation.y = Math.sin(p * Math.PI) * 1.35; // Menoleh ke belakang!
+      rig.headGroup.rotation.y = Math.sin(p * Math.PI) * 1.35;
       rig.armR.rotation.x = -0.8;
     } else if (act === 'point') {
       rig.armR.rotation.x = -1.55;
@@ -414,110 +396,99 @@ class R6Stage3D {
     this.setRigFace(rig, cfg.emo || 'neutral', mo);
   }
 
-  /* Render adegan 3D penuh berdasarkan instruksi naskah (dir3d atau itt) */
   renderDirectedShot(shot = {}, p = 0, el = 0, t = 0, idx = 0, mo = 0) {
     if (!this.ok) return null;
-    const d = shot.dir3d || shot.itt || {};
-    const setType = d.set || (idx % 3 === 0 ? 'malam' : idx % 3 === 1 ? 'kamar' : 'taman');
-    const lightMood = d.lighting || (setType === 'taman' ? 'bright_day' : setType === 'kafe' ? 'golden_sunset' : 'night_horror');
+    try {
+      const gl = this.renderer.getContext();
+      if (gl && gl.isContextLost && gl.isContextLost()) {
+        this.ok = false;
+        return null;
+      }
 
-    this.buildEnvironment(setType);
-    this.applyLighting(lightMood);
+      const d = shot.dir3d || shot.itt || {};
+      const setType = d.set || (idx % 3 === 0 ? 'malam' : idx % 3 === 1 ? 'kamar' : 'taman');
+      const lightMood = d.lighting || (setType === 'taman' ? 'bright_day' : setType === 'kafe' ? 'golden_sunset' : 'night_horror');
 
-    [this.hero, this.friend, this.kid, this.watcher].forEach(r => (r.root.visible = false));
+      this.buildEnvironment(setType);
+      this.applyLighting(lightMood);
 
-    const act = d.action || (idx % 2 === 0 ? 'walk' : 'talk');
-    const emo = d.emo || 'netral';
-    const cast = d.cast || (idx % 3 === 1 ? 'duo_friend' : idx % 4 === 2 ? 'duo_kid' : 'solo');
+      [this.hero, this.friend, this.kid, this.watcher].forEach(r => (r.root.visible = false));
 
-    // 1. Posisikan & gerakkan Hero utama
-    if (act === 'walk' || act === 'run' || act === 'sneak' || act === 'look_back') {
-      this.animateRig(this.hero, {
-        from: [-0.8, 3.8],
-        to: [-0.5, -1.8],
-        action: act,
-        emo
-      }, p, t, mo);
-    } else if (cast.startsWith('duo_')) {
-      // Berdiri/berjalan berhadapan atau berdampingan untuk interaksi
-      this.animateRig(this.hero, {
-        from: [-1.4, 1.2],
-        to: [-1.1, 0.4],
-        yaw: 0.65,
-        action: act === 'talk' ? 'talk' : 'point',
-        emo
-      }, p, t, mo);
-    } else {
-      this.animateRig(this.hero, {
-        from: [0, 1.4],
-        to: [0, 0.6],
-        yaw: 0.12,
-        action: act,
-        emo
-      }, p, t, mo);
+      const act = d.action || (idx % 2 === 0 ? 'walk' : 'talk');
+      const emo = d.emo || 'netral';
+      const cast = d.cast || (idx % 3 === 1 ? 'duo_friend' : idx % 4 === 2 ? 'duo_kid' : 'solo');
+
+      if (act === 'walk' || act === 'run' || act === 'sneak' || act === 'look_back') {
+        this.animateRig(this.hero, { from: [-0.8, 3.8], to: [-0.5, -1.8], action: act, emo }, p, t, mo);
+      } else if (cast.startsWith('duo_')) {
+        this.animateRig(this.hero, { from: [-1.4, 1.2], to: [-1.1, 0.4], yaw: 0.65, action: act === 'talk' ? 'talk' : 'point', emo }, p, t, mo);
+      } else {
+        this.animateRig(this.hero, { from: [0, 1.4], to: [0, 0.6], yaw: 0.12, action: act, emo }, p, t, mo);
+      }
+
+      if (cast === 'duo_friend' || cast === 'trio') {
+        this.animateRig(this.friend, {
+          from: act === 'walk' || act === 'run' ? [1.3, 4.2] : [1.4, 1.0],
+          to: act === 'walk' || act === 'run' ? [1.1, -1.4] : [1.1, 0.4],
+          yaw: act === 'walk' || act === 'run' ? 3.14 : -0.65,
+          action: act === 'walk' || act === 'run' ? act : 'talk',
+          emo: emo === 'horror' ? 'kaget' : 'senang'
+        }, p, t, mo * 0.4);
+      }
+
+      if (cast === 'duo_kid' || cast === 'trio') {
+        this.animateRig(this.kid, {
+          from: [1.6, 2.2],
+          to: [1.3, 0.8],
+          yaw: -0.5,
+          action: act === 'run' ? 'run' : 'walk',
+          emo: emo === 'horror' ? 'sedih' : 'senang'
+        }, p, t, 0);
+      }
+
+      if (d.watcher || cast === 'chase') {
+        this.animateRig(this.watcher, { from: [0.4, 6.8], to: [0.2, 1.6], action: 'walk', emo: 'watcher' }, p, t, 0);
+      }
+
+      const camStyle = d.camera || ['follow_walk', 'orbit_two', 'low_angle', 'over_shoulder'][idx % 4];
+      const heroPos = this.hero.root.position;
+
+      if (camStyle === 'follow_walk') {
+        this.camera.position.set(heroPos.x + 1.4, 4.3, heroPos.z + 6.4);
+        this.camera.lookAt(heroPos.x + 0.3, 3.6, heroPos.z - 1.5);
+      } else if (camStyle === 'orbit_two') {
+        const ang = -0.45 + p * 0.9;
+        this.camera.position.set(Math.sin(ang) * 7.8, 4.6, heroPos.z + Math.cos(ang) * 7.2);
+        this.camera.lookAt(0, 3.5, heroPos.z);
+      } else if (camStyle === 'low_angle') {
+        this.camera.position.set(heroPos.x - 2.0 + p * 1.0, 2.2, heroPos.z + 5.8);
+        this.camera.lookAt(heroPos.x + 0.2, 4.0, heroPos.z);
+      } else if (camStyle === 'over_shoulder') {
+        this.camera.position.set(heroPos.x - 1.5, 4.8, heroPos.z + 3.4);
+        this.camera.lookAt(0.8, 3.8, heroPos.z - 2.0);
+      } else {
+        this.camera.position.set(heroPos.x + 0.2, 4.8, heroPos.z + 4.8 - p * 0.9);
+        this.camera.lookAt(heroPos.x, 4.3, heroPos.z);
+      }
+
+      this.camFill.position.copy(this.camera.position);
+      this.renderer.render(this.scene, this.camera);
+
+      // Verifikasi piksel WebGL di Safari iPadOS agar tidak menyalin kanvas kosong
+      if (gl && this.checkedOnce !== true) {
+        const px = new Uint8Array(4);
+        gl.readPixels((this.w / 2) | 0, (this.h / 2) | 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        if (px[0] === 0 && px[1] === 0 && px[2] === 0 && px[3] === 0) {
+          this.ok = false;
+          return null;
+        }
+        this.checkedOnce = true;
+      }
+      return this.canvas;
+    } catch (err) {
+      this.ok = false;
+      return null;
     }
-
-    // 2. Pemeran Kedua (Teman / Pelanggan / Adik) agar tidak cuma 1 karakter
-    if (cast === 'duo_friend' || cast === 'trio') {
-      this.animateRig(this.friend, {
-        from: act === 'walk' || act === 'run' ? [1.3, 4.2] : [1.4, 1.0],
-        to: act === 'walk' || act === 'run' ? [1.1, -1.4] : [1.1, 0.4],
-        yaw: act === 'walk' || act === 'run' ? 3.14 : -0.65,
-        action: act === 'walk' || act === 'run' ? act : 'talk',
-        emo: emo === 'horror' ? 'kaget' : 'senang'
-      }, p, t, mo * 0.4);
-    }
-
-    if (cast === 'duo_kid' || cast === 'trio') {
-      this.animateRig(this.kid, {
-        from: [1.6, 2.2],
-        to: [1.3, 0.8],
-        yaw: -0.5,
-        action: act === 'run' ? 'run' : 'walk',
-        emo: emo === 'horror' ? 'sedih' : 'senang'
-      }, p, t, 0);
-    }
-
-    // 3. Antagonis / Watcher (jika ada ancaman di naskah)
-    if (d.watcher || cast === 'chase') {
-      this.animateRig(this.watcher, {
-        from: [0.4, 6.8],
-        to: [0.2, 1.6],
-        action: 'walk',
-        emo: 'watcher'
-      }, p, t, 0);
-    }
-
-    // 4. Kamera Sinematik 3D Mengikuti Karakter
-    const camStyle = d.camera || ['follow_walk', 'orbit_two', 'low_angle', 'over_shoulder'][idx % 4];
-    const heroPos = this.hero.root.position;
-
-    if (camStyle === 'follow_walk') {
-      // Kamera mundur di depan karakter sambil mengikuti langkah jalan mereka
-      this.camera.position.set(heroPos.x + 1.4, 4.3, heroPos.z + 6.4);
-      this.camera.lookAt(heroPos.x + 0.3, 3.6, heroPos.z - 1.5);
-    } else if (camStyle === 'orbit_two') {
-      // Kamera memutar sinematik mengelilingi dua karakter yang berinteraksi
-      const ang = -0.45 + p * 0.9;
-      this.camera.position.set(Math.sin(ang) * 7.8, 4.6, heroPos.z + Math.cos(ang) * 7.2);
-      this.camera.lookAt(0, 3.5, heroPos.z);
-    } else if (camStyle === 'low_angle') {
-      // Sudut rendah heroik/menegangkan
-      this.camera.position.set(heroPos.x - 2.0 + p * 1.0, 2.2, heroPos.z + 5.8);
-      this.camera.lookAt(heroPos.x + 0.2, 4.0, heroPos.z);
-    } else if (camStyle === 'over_shoulder') {
-      // Kamera dari balik bahu menuju lawan bicara / ancaman
-      this.camera.position.set(heroPos.x - 1.5, 4.8, heroPos.z + 3.4);
-      this.camera.lookAt(0.8, 3.8, heroPos.z - 2.0);
-    } else {
-      // Close-up dramatis
-      this.camera.position.set(heroPos.x + 0.2, 4.8, heroPos.z + 4.8 - p * 0.9);
-      this.camera.lookAt(heroPos.x, 4.3, heroPos.z);
-    }
-
-    this.camFill.position.copy(this.camera.position);
-    this.renderer.render(this.scene, this.camera);
-    return this.canvas;
   }
 }
 
@@ -763,6 +734,322 @@ class VideoRenderer {
     g.restore();
   }
 
+  /* ===== ANTI-BLANK 2.5D ISOMETRIC STAGE RENDERER (Berjalan mulus di Safari iPadOS walau WebGL terbatas) ===== */
+  drawBlockyR6(g, cx, cy, R, t, mo, emo, isWatcher = false, shirtCol = '#0d9488', act = 'walk', dir = 1) {
+    const walkPhase = t * (act === 'run' || act === 'panic' ? 16 : 9);
+    const swing = act === 'walk' || act === 'run' || act === 'panic' || act === 'look_back' ? Math.sin(walkPhase) * R * 0.35 : 0;
+    const bob = Math.abs(Math.cos(walkPhase)) * R * 0.14;
+    const ol = '#09090b';
+
+    g.save();
+    g.translate(cx, cy - bob);
+    g.scale(dir, 1);
+    g.lineJoin = 'round';
+    g.lineWidth = Math.max(3, R * 0.075);
+    g.strokeStyle = ol;
+
+    // Bayangan tanah 3D
+    g.fillStyle = 'rgba(0,0,0,0.38)';
+    g.beginPath();
+    g.ellipse(0, R * 3.55 + bob, R * 1.45, R * 0.32, 0, 0, Math.PI * 2);
+    g.fill();
+
+    if (isWatcher) {
+      // Kaki Watcher
+      g.fillStyle = '#18181b';
+      g.beginPath();
+      g.roundRect(-R * 0.95 + swing * 0.6, R * 1.4, R * 0.82, R * 2.3, 8);
+      g.roundRect(R * 0.15 - swing * 0.6, R * 1.4, R * 0.82, R * 2.3, 8);
+      g.fill();
+      g.stroke();
+      // Torso tinggi Watcher
+      g.fillStyle = '#27272a';
+      g.beginPath();
+      g.roundRect(-R * 1.35, -R * 1.8, R * 2.7, R * 3.4, 10);
+      g.fill();
+      g.stroke();
+      // Lengan panjang menjulur
+      g.fillStyle = '#3f3f46';
+      g.beginPath();
+      g.roundRect(R * 0.9, -R * 1.4, R * 2.2, R * 0.65, 8);
+      g.fill();
+      g.stroke();
+      // Kepala kotak tinggi
+      g.fillStyle = '#3f3f46';
+      g.beginPath();
+      g.roundRect(-R * 0.95, -R * 3.1, R * 1.9, R * 1.5, 12);
+      g.fill();
+      g.stroke();
+      // Mata putih menyala
+      g.save();
+      g.shadowColor = '#ffffff';
+      g.shadowBlur = 22;
+      g.fillStyle = '#ffffff';
+      g.beginPath();
+      g.ellipse(-R * 0.3, -R * 2.35, R * 0.2, R * 0.12, -0.15, 0, Math.PI * 2);
+      g.ellipse(R * 0.42, -R * 2.35, R * 0.2, R * 0.12, 0.15, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+      g.restore();
+      return;
+    }
+
+    // Kaki R6 melangkah
+    g.fillStyle = '#1e293b';
+    g.beginPath();
+    g.roundRect(-R * 0.88 - swing, R * 1.85, R * 0.82, R * 1.65, 8);
+    g.roundRect(R * 0.06 + swing, R * 1.85, R * 0.82, R * 1.65, 8);
+    g.fill();
+    g.stroke();
+
+    // Lengan belakang
+    g.fillStyle = SK;
+    g.beginPath();
+    g.roundRect(-R * 1.55 - swing * 0.7, R * 0.25, R * 0.58, R * 1.75, 8);
+    g.fill();
+    g.stroke();
+
+    // Torso R6 + efek bevel 3D samping
+    g.fillStyle = shirtCol;
+    g.beginPath();
+    g.roundRect(-R * 1.02, R * 0.1, R * 2.04, R * 1.9, 10);
+    g.fill();
+    g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.16)';
+    g.fillRect(-R * 0.92, R * 0.18, R * 0.45, R * 1.72);
+
+    // Lengan depan (mengayun / menunjuk / panik)
+    g.save();
+    g.translate(R * 1.15, R * 0.35);
+    if (act === 'point') g.rotate(-1.25);
+    else if (act === 'panic') g.rotate(-2.3 + Math.sin(t * 18) * 0.25);
+    else if (act === 'talk') g.rotate(-0.65 - mo * 0.5);
+    else g.rotate(swing * 0.02);
+    g.fillStyle = SK;
+    g.beginPath();
+    g.roundRect(-R * 0.25, 0, R * 0.58, R * 1.75, 8);
+    g.fill();
+    g.stroke();
+    g.restore();
+
+    // Kepala R6 (tabung membulat)
+    g.fillStyle = SK;
+    g.beginPath();
+    g.roundRect(-R * 0.9, -R * 1.45, R * 1.8, R * 1.52, 24);
+    g.fill();
+    g.stroke();
+
+    // Rambut spiky hitam + streak putih
+    g.fillStyle = '#18181b';
+    g.beginPath();
+    g.moveTo(-R * 0.98, -R * 0.95);
+    g.lineTo(-R * 1.06, -R * 1.65);
+    g.lineTo(-R * 0.45, -R * 1.45);
+    g.lineTo(0, -R * 1.82);
+    g.lineTo(R * 0.45, -R * 1.45);
+    g.lineTo(R * 1.04, -R * 1.62);
+    g.lineTo(R * 0.96, -R * 0.95);
+    g.closePath();
+    g.fill();
+    g.stroke();
+
+    g.fillStyle = '#f8fafc';
+    g.beginPath();
+    g.moveTo(-R * 0.18, -R * 1.45);
+    g.lineTo(0, -R * 1.78);
+    g.lineTo(R * 0.22, -R * 1.45);
+    g.closePath();
+    g.fill();
+
+    // Ekspresi wajah
+    const lookShift = act === 'look_back' ? -R * 0.18 : R * 0.08;
+    const ex = R * 0.36, ey = -R * 0.72;
+    const horror = emo === 'horror' || emo === 'kaget' || emo === 'panic';
+    g.fillStyle = '#ffffff';
+    [-1, 1].forEach(d => {
+      g.beginPath();
+      g.ellipse(d * ex + lookShift, ey, R * 0.21, horror ? R * 0.27 : R * 0.19, 0, 0, Math.PI * 2);
+      g.fill();
+      g.lineWidth = R * 0.045;
+      g.stroke();
+    });
+    g.fillStyle = '#09090b';
+    [-1, 1].forEach(d => {
+      g.beginPath();
+      g.arc(d * ex + lookShift * 1.2, ey, horror ? R * 0.07 : R * 0.11, 0, Math.PI * 2);
+      g.fill();
+    });
+
+    const my = -R * 0.22;
+    if (mo > 0.18 || horror) {
+      g.fillStyle = '#7f1d1d';
+      g.beginPath();
+      g.ellipse(lookShift, my, R * 0.22, R * Math.max(0.14, 0.22 * mo), 0, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = ol;
+      g.lineWidth = R * 0.055;
+      g.stroke();
+    } else {
+      g.strokeStyle = ol;
+      g.lineWidth = R * 0.055;
+      g.beginPath();
+      if (emo === 'senang') g.arc(lookShift, my - R * 0.08, R * 0.22, 0.15, Math.PI - 0.15);
+      else { g.moveTo(-R * 0.2 + lookShift, my); g.lineTo(R * 0.2 + lookShift, my - R * 0.04); }
+      g.stroke();
+    }
+    g.restore();
+  }
+
+  render25DStage(g, shot, p, el, t, i, mo) {
+    const { w, h } = this;
+    const d = shot.dir3d || shot.itt || {};
+    const setType = d.set || (i % 3 === 0 ? 'malam' : i % 3 === 1 ? 'kamar' : 'taman');
+    const light = d.lighting || (setType === 'taman' ? 'bright_day' : setType === 'kafe' ? 'golden_sunset' : 'night_horror');
+
+    // 1. Langit & Pencahayaan Dinamis
+    const skyPal = {
+      night_horror: ['#050814', '#0f172a', '#1e293b'],
+      golden_sunset: ['#451a03', '#b45309', '#f59e0b'],
+      bright_day: ['#0284c7', '#38bdf8', '#bae6fd'],
+      neon_cyber: ['#090514', '#3b0764', '#0e7490'],
+      dramatic_red: ['#180303', '#450a0a', '#7f1d1d']
+    }[light] || ['#050814', '#0f172a', '#1e293b'];
+
+    const skyGrad = g.createLinearGradient(0, 0, 0, h * 0.68);
+    skyGrad.addColorStop(0, skyPal[0]);
+    skyGrad.addColorStop(0.6, skyPal[1]);
+    skyGrad.addColorStop(1, skyPal[2]);
+    g.fillStyle = skyGrad;
+    g.fillRect(0, 0, w, h);
+
+    // Efek kamera zoom & pan bergerak mengikuti aksi
+    const camZoom = 1.0 + p * 0.08;
+    const panX = (0.5 - p) * w * 0.08;
+    g.save();
+    g.translate(w / 2 + panX, h / 2);
+    g.scale(camZoom, camZoom);
+    g.translate(-w / 2, -h / 2);
+
+    // 2. Latar Perspektif 2.5D Sesuai Naskah
+    if (setType === 'taman' || setType === 'siang') {
+      // Matahari / Bulan & Awan
+      g.fillStyle = 'rgba(255,255,255,0.25)';
+      g.beginPath(); g.arc(w * 0.22, h * 0.16, 48, 0, 7); g.arc(w * 0.28, h * 0.15, 58, 0, 7); g.fill();
+      // Padang rumput berperspektif
+      g.fillStyle = '#15803d';
+      g.fillRect(-w * 0.2, h * 0.60, w * 1.4, h * 0.45);
+      // Jalan setapak perspektif
+      g.fillStyle = '#d6d3d1';
+      g.beginPath();
+      g.moveTo(w * 0.38, h * 0.60);
+      g.lineTo(w * 0.62, h * 0.60);
+      g.lineTo(w * 0.92, h * 1.05);
+      g.lineTo(w * 0.08, h * 1.05);
+      g.closePath();
+      g.fill();
+      // Pohon-pohon 3D blocky
+      [[0.14, 0.56, 1], [0.86, 0.56, 1], [0.26, 0.58, 0.7], [0.74, 0.58, 0.7]].forEach(([px, py, sc]) => {
+        g.fillStyle = '#78350f';
+        g.fillRect(w * px - 14 * sc, h * py - 70 * sc, 28 * sc, 90 * sc);
+        g.fillStyle = '#22c55e';
+        g.beginPath();
+        g.roundRect(w * px - 58 * sc, h * py - 150 * sc, 116 * sc, 95 * sc, 16);
+        g.fill();
+      });
+    } else if (setType === 'kamar' || setType === 'kafe') {
+      // Ruangan 2.5D dengan dinding, jendela, dan meja/kasur
+      g.fillStyle = setType === 'kafe' ? '#451a03' : '#1e293b';
+      g.fillRect(-w * 0.2, 0, w * 1.4, h * 0.64);
+      g.fillStyle = setType === 'kafe' ? '#78350f' : '#334155';
+      g.fillRect(-w * 0.2, h * 0.64, w * 1.4, h * 0.4);
+      // Jendela besar cahaya masuk
+      g.fillStyle = light === 'golden_sunset' ? '#fcd34d' : '#38bdf8';
+      g.fillRect(w * 0.14, h * 0.16, w * 0.32, h * 0.26);
+      g.strokeStyle = '#0f172a';
+      g.lineWidth = 8;
+      g.strokeRect(w * 0.14, h * 0.16, w * 0.32, h * 0.26);
+      // Meja / Kasur
+      g.fillStyle = '#92400e';
+      g.beginPath();
+      g.roundRect(w * 0.56, h * 0.56, w * 0.36, h * 0.16, 12);
+      g.fill();
+    } else {
+      // Jalan Kota Malam + Bulan + Menara Jam + Gedung Perspektif
+      g.fillStyle = '#fef08a';
+      g.beginPath();
+      g.arc(w * 0.78, h * 0.15, 46, 0, Math.PI * 2);
+      g.fill();
+      // Menara Jam di tengah jauh
+      g.fillStyle = '#1e293b';
+      g.fillRect(w * 0.41, h * 0.22, w * 0.18, h * 0.42);
+      g.fillStyle = '#f8fafc';
+      g.beginPath();
+      g.arc(w * 0.50, h * 0.30, 32, 0, Math.PI * 2);
+      g.fill();
+      // Deretan gedung kiri & kanan
+      [
+        [0.02, 0.28, 0.22, 0.36, '#1e3a8a'],
+        [0.22, 0.36, 0.17, 0.28, '#334155'],
+        [0.61, 0.35, 0.17, 0.29, '#312e81'],
+        [0.76, 0.26, 0.24, 0.38, '#1e293b']
+      ].forEach(([bx, by, bw, bh, col]) => {
+        g.fillStyle = col;
+        g.fillRect(w * bx, h * by, w * bw, h * bh);
+        g.fillStyle = '#fde047';
+        for (let r = 0; r < 3; r++) {
+          g.fillRect(w * bx + 18, h * by + 24 + r * 42, 22, 24);
+          g.fillRect(w * bx + 54, h * by + 24 + r * 42, 22, 24);
+        }
+      });
+      // Aspal Jalan & Trotoar Perspektif
+      g.fillStyle = '#334155';
+      g.fillRect(-w * 0.2, h * 0.62, w * 1.4, h * 0.42);
+      g.fillStyle = '#0f172a';
+      g.beginPath();
+      g.moveTo(w * 0.32, h * 0.62);
+      g.lineTo(w * 0.68, h * 0.62);
+      g.lineTo(w * 1.05, h * 1.05);
+      g.lineTo(-w * 0.05, h * 1.05);
+      g.closePath();
+      g.fill();
+      // Garis marka jalan bergerak mengikuti langkah
+      g.fillStyle = '#facc15';
+      const dashOff = (p * 120) % 60;
+      for (let k = 0; k < 4; k++) {
+        const yMark = h * 0.65 + k * 75 + dashOff;
+        g.fillRect(w * 0.49, yMark, 12, 34);
+      }
+    }
+
+    // 3. Karakter R6 Bergerak Sesuai Naskah
+    const act = d.action || 'walk';
+    const emo = d.emo || 'kaget';
+    const cast = d.cast || 'solo';
+    const isMoving = act === 'walk' || act === 'run' || act === 'sneak' || act === 'look_back';
+    const heroX = isMoving ? w * (0.28 + p * 0.24) : w * 0.38;
+    const heroY = h * 0.56;
+
+    // Antagonis / Watcher di belakang jika ada ancaman
+    if (d.watcher || cast === 'chase') {
+      const watchX = isMoving ? w * (0.14 + p * 0.22) : w * 0.68;
+      this.drawBlockyR6(g, watchX, h * 0.50, w * 0.13, t, 0, 'watcher', true, '#27272a', 'walk', 1);
+    }
+
+    // Pemeran Kedua (Teman / Anak)
+    if (cast === 'duo_friend' || cast === 'trio') {
+      const friendX = isMoving ? heroX + w * 0.18 : w * 0.64;
+      this.drawBlockyR6(g, friendX, heroY + 8, w * 0.135, t + 0.4, mo * 0.4, emo === 'horror' ? 'kaget' : 'senang', false, '#f97316', act, isMoving ? 1 : -1);
+    }
+    if (cast === 'duo_kid' || cast === 'trio') {
+      this.drawBlockyR6(g, w * 0.72, heroY + 24, w * 0.11, t + 0.8, 0, 'sedih', false, '#facc15', 'walk', -1);
+    }
+
+    // Hero Utama (Kai)
+    this.drawBlockyR6(g, heroX, heroY, w * 0.145, t, mo, emo, false, '#0d9488', act, 1);
+
+    g.restore();
+  }
+
   arm(g, sx, sy, dir, a, L, R, col) {
     const hx = sx + dir * Math.sin(a) * L, hy = sy + Math.cos(a) * L;
     g.lineCap = 'round';
@@ -929,9 +1216,9 @@ class VideoRenderer {
     const { w, h } = this;
     const d = s.dir3d || s.itt || {};
 
-    const vig = g.createRadialGradient(w / 2, h / 2, w * 0.28, w / 2, h / 2, h * 0.75);
+    const vig = g.createRadialGradient(w / 2, h / 2, w * 0.32, w / 2, h / 2, h * 0.78);
     vig.addColorStop(0, 'rgba(0,0,0,0)');
-    vig.addColorStop(1, 'rgba(0,0,0,0.58)');
+    vig.addColorStop(1, 'rgba(0,0,0,0.48)');
     g.fillStyle = vig;
     g.fillRect(0, 0, w, h);
 
@@ -956,7 +1243,7 @@ class VideoRenderer {
     if (d.icon) {
       const pop = el < 0.18 ? (el / 0.18) * 1.18 : Math.max(1, 1.18 - (el - 0.18) * 0.6);
       g.save();
-      g.translate(w / 2, h * 0.22);
+      g.translate(w / 2, h * 0.20);
       g.scale(pop, pop);
       const isSub = d.icon === 'sub';
       g.fillStyle = isSub ? '#dc2626' : 'rgba(15, 23, 42, 0.9)';
@@ -974,7 +1261,7 @@ class VideoRenderer {
         g.fillText('🔔 SUBSCRIBE', 0, 2);
       } else {
         g.beginPath();
-        g.arc(0, 0, 62, 0, Math.PI * 2);
+        g.arc(0, 0, 58, 0, Math.PI * 2);
         g.fill();
         g.stroke();
         const iconMap = {
@@ -989,7 +1276,7 @@ class VideoRenderer {
           fire: '🔥',
           money: '💰'
         };
-        g.font = '900 42px "Apple Color Emoji","Segoe UI Emoji",sans-serif';
+        g.font = '900 40px "Apple Color Emoji","Segoe UI Emoji",sans-serif';
         g.textAlign = 'center';
         g.textBaseline = 'middle';
         g.fillStyle = '#ffffff';
@@ -1076,7 +1363,7 @@ class VideoRenderer {
       mo = k >= 0 && k < e.length ? e[k] : 0;
     } else mo = el < 3.5 ? (Math.sin(t * 14) + 1) / 2 * 0.8 : 0;
 
-    // 1. MODE ADEGAN 3D SINEMATIK MENGIKUTI NASKAH (Script-Driven 3D Stage / In This Town 3D)
+    // 1. MODE ADEGAN 3D SINEMATIK MENGIKUTI NASKAH (WebGL 3D dengan Auto-Fallback ke 2.5D Isometric Stage)
     if (s.dir3d || s.itt || (this.opt && (this.opt.is3DStage || this.opt.isInThisTown))) {
       const cl = s.clip && s.clip.readyState >= 2 ? s.clip : null, src = cl || s.img;
       if (src) {
@@ -1090,8 +1377,8 @@ class VideoRenderer {
         if (cv3d) {
           g.drawImage(cv3d, 0, 0, w, h);
         } else {
-          g.fillStyle = '#0f172a';
-          g.fillRect(0, 0, w, h);
+          // Anti-Blank 2.5D Stage: Selalu tampilkan panggung berperspektif + karakter berjalan/beraksi
+          this.render25DStage(g, s, p, el, t, i, mo);
         }
       }
 
@@ -1510,7 +1797,7 @@ class VideoRenderer {
   }
 }
 
-/* ===== Studio Thumbnail Generator (8 Preset 3D & Stylized) ===== */
+/* ===== Studio Thumbnail Generator (8 Preset 3D & 2.5D Anti-Blank) ===== */
 const THUMBNAIL_PRESETS = [
   { id: 'in_this_town', name: 'In This Town 3D (Hero vs Watcher)', bg: '#180404', accent: '#ef4444', badge: 'DILARANG!', mode: 'itt3d' },
   { id: 'duo_3d_action', name: 'Aksi Karakter 3D Berdua (Walk & Talk)', bg: '#0c192c', accent: '#38bdf8', badge: 'KISAH NYATA', mode: 'duo3d' },
@@ -1543,6 +1830,7 @@ function renderThumbnailCanvas(targetCv, scene, officeCanvas, opt = {}) {
       : { dir3d: { set: 'taman', lighting: 'golden_sunset', action: 'walk', emo: 'senang', cast: 'duo_friend', watcher: false, camera: 'orbit_two' } };
     const cv3d = st3d.ok ? st3d.renderDirectedShot(shotCfg, 0.35, 0.5, 1.2, 0, 0.5) : null;
     if (cv3d) g.drawImage(cv3d, 0, 0, w, h);
+    else vr.render25DStage(g, shotCfg, 0.35, 0.5, 1.2, 0, 0.5);
   } else if (scene && (scene.img || scene.clip)) {
     const src = scene.clip && scene.clip.readyState >= 2 ? scene.clip : scene.img;
     const sw = src.videoWidth || src.width, sh = src.videoHeight || src.height;
