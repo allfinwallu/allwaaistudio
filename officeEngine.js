@@ -1,4 +1,4 @@
-/* officeEngine.js v6.6 - ALLZA STUDIO AI Full 3D Blocky Head (Gaya Roblox) + Posisi Tidur Rapi di Kasur + Fullscreen UI & Panel */
+/* officeEngine.js v6.7 - animasi karakter halus (jalan, sholat, tidur, main game, tangga) + kamar tidur cewek/cowok + tembok berjendela kecil */
 (() => {
   const GW = 64, GH = 36;
   const WORLD_W = 32, WORLD_D = 18;
@@ -45,19 +45,64 @@
     for (let y = gy1; y <= gy2; y++) for (let x = gx1; x <= gx2; x++) GRID[y * GW + x] = 1;
   });
 
-  const isWalkable = (gx, gy) => gx >= 0 && gx < GW && gy >= 0 && gy < GH && GRID[gy * GW + gx] === 0;
-  function nearestWalkable(gx, gy) {
-    if (isWalkable(gx, gy)) return [gx, gy];
+  // ---- Kamar tidur Lantai 2: Cewek (kiri) & Cowok (kanan), disekat tembok ----
+  // Ranjang memanjang ke arah x (kepala di dinding), panjang 2.3 & lebar 1.2 satuan dunia
+  const BED_L = 2.3 / WORLD_W / 2, BED_D = 1.2 / WORLD_D / 2;
+  const BEDS_F = [
+    { x: 0.108, y: 0.695, head: 'w' }, { x: 0.234, y: 0.695, head: 'e' },
+    { x: 0.108, y: 0.810, head: 'w' }, { x: 0.234, y: 0.810, head: 'e' }
+  ].map(b => ({ ...b, floor: 2 }));
+  const BEDS_M = [
+    { x: 0.326, y: 0.670, head: 'w' }, { x: 0.505, y: 0.670, head: 'e' },
+    { x: 0.326, y: 0.753, head: 'w' }, { x: 0.505, y: 0.753, head: 'e' },
+    { x: 0.326, y: 0.836, head: 'w' }, { x: 0.505, y: 0.836, head: 'e' }
+  ].map(b => ({ ...b, floor: 2 }));
+  const BED_QUILTS_F = ['#f9a8d4', '#c4b5fd', '#fda4af', '#86efac'];
+  const BED_QUILTS_M = ['#60a5fa', '#34d399', '#fbbf24', '#a78bfa', '#38bdf8', '#f97316'];
+  // Pintu kamar (celah di dinding utara, y 0.555-0.570)
+  const DOOR_F = [0.136, 0.200], DOOR_M = [0.390, 0.440];
+  const ROOM_WALL_Y = [0.620, 0.635]; // di bawah lorong yang mengitari lubang tangga (y 0.55-0.62)
+
+  // Peta halangan Lantai 2 (dipakai pencari jalan agar karakter tidak menembus tembok/meja/ranjang)
+  const BLOCKS2 = [
+    [0, 0, 1, 0.15], [0, 0.885, 1, 1], [0, 0, 0.072, 1], [0.868, 0, 1, 1],
+    [0.268, 0.42, 0.306, 0.55],                                   // lubang tangga
+    [0.252, 0.15, 0.264, 0.34], [0.252, 0.41, 0.264, 0.44],       // sekat Dubbing & Rekaman
+    [0.285, 0.15, 0.298, 0.43],
+    [0.545, 0.15, 0.558, 0.45], [0.545, 0.55, 0.558, 0.88],
+    [0.085, 0.17, 0.240, 0.19], [0.145, 0.22, 0.225, 0.27],       // Dubbing
+    [0.325, 0.20, 0.405, 0.26], [0.425, 0.20, 0.505, 0.26],       // meja naskah
+    [0.585, 0.57, 0.835, 0.615],                                  // konter kafe
+    [0.600, 0.655, 0.650, 0.680], [0.612, 0.695, 0.638, 0.718],   // PS
+    [0.681, 0.655, 0.749, 0.685], [0.771, 0.655, 0.839, 0.685],   // meja PC
+    [0.700, 0.695, 0.730, 0.718], [0.790, 0.695, 0.820, 0.718],   // kursi PC
+    // dinding kamar: utara (dengan pintu) + sekat tengah
+    [0.072, ROOM_WALL_Y[0], DOOR_F[0], ROOM_WALL_Y[1]], [DOOR_F[1], ROOM_WALL_Y[0], 0.286, ROOM_WALL_Y[1]],
+    [0.286, ROOM_WALL_Y[0], DOOR_M[0], ROOM_WALL_Y[1]], [DOOR_M[1], ROOM_WALL_Y[0], 0.545, ROOM_WALL_Y[1]],
+    [0.272, ROOM_WALL_Y[0], 0.286, 0.885]
+  ];
+  BEDS_F.concat(BEDS_M).forEach(b => BLOCKS2.push([b.x - BED_L, b.y - BED_D, b.x + BED_L, b.y + BED_D]));
+  const GRID2 = new Uint8Array(GW * GH);
+  BLOCKS2.forEach(([x1, y1, x2, y2]) => {
+    const gx1 = Math.max(0, Math.floor(x1 * GW)), gy1 = Math.max(0, Math.floor(y1 * GH));
+    const gx2 = Math.min(GW - 1, Math.ceil(x2 * GW) - 1), gy2 = Math.min(GH - 1, Math.ceil(y2 * GH) - 1);
+    for (let y = gy1; y <= gy2; y++) for (let x = gx1; x <= gx2; x++) GRID2[y * GW + x] = 1;
+  });
+  const STAIR_LAND2 = { x: 0.325, y: 0.50 }; // titik turun dari tangga di Lantai 2 (koridor, sebelah lubang tangga)
+
+  const isWalkable = (gx, gy, G = GRID) => gx >= 0 && gx < GW && gy >= 0 && gy < GH && G[gy * GW + gx] === 0;
+  function nearestWalkable(gx, gy, G = GRID) {
+    if (isWalkable(gx, gy, G)) return [gx, gy];
     for (let r = 1; r <= 6; r++)
       for (let dy = -r; dy <= r; dy++)
         for (let dx = -r; dx <= r; dx++)
-          if ((Math.abs(dx) === r || Math.abs(dy) === r) && isWalkable(gx + dx, gy + dy)) return [gx + dx, gy + dy];
+          if ((Math.abs(dx) === r || Math.abs(dy) === r) && isWalkable(gx + dx, gy + dy, G)) return [gx + dx, gy + dy];
     return [Math.max(0, Math.min(GW - 1, gx)), Math.max(0, Math.min(GH - 1, gy))];
   }
 
-  function findPath(x1, y1, x2, y2) {
-    const [sx, sy] = nearestWalkable(Math.floor(x1 * GW), Math.floor(y1 * GH));
-    const [ex, ey] = nearestWalkable(Math.floor(x2 * GW), Math.floor(y2 * GH));
+  function findPath(x1, y1, x2, y2, G = GRID) {
+    const [sx, sy] = nearestWalkable(Math.floor(x1 * GW), Math.floor(y1 * GH), G);
+    const [ex, ey] = nearestWalkable(Math.floor(x2 * GW), Math.floor(y2 * GH), G);
     if (sx === ex && sy === ey) return [{ x: (ex + 0.5) / GW, y: (ey + 0.5) / GH }];
     const startIdx = sy * GW + sx, endIdx = ey * GW + ex;
     const gScore = new Float32Array(GW * GH).fill(1e9);
@@ -76,8 +121,8 @@
       const cx = cur % GW, cy = (cur / GW) | 0;
       for (const [dx, dy, cost] of dirs) {
         const nx = cx + dx, ny = cy + dy;
-        if (!isWalkable(nx, ny)) continue;
-        if (dx !== 0 && dy !== 0 && (!isWalkable(cx + dx, cy) || !isWalkable(cx, cy + dy))) continue;
+        if (!isWalkable(nx, ny, G)) continue;
+        if (dx !== 0 && dy !== 0 && (!isWalkable(cx + dx, cy, G) || !isWalkable(cx, cy + dy, G))) continue;
         const nIdx = ny * GW + nx;
         if (closed[nIdx]) continue;
         const tg = gScore[cur] + cost;
@@ -197,24 +242,155 @@
     { x: 0.785, y: 0.765, floor: 2 }
   ];
 
-  const F2_BED_SPOTS = [
-    { x: 0.110, y: 0.735, floor: 2 }, { x: 0.200, y: 0.735, floor: 2 },
-    { x: 0.290, y: 0.735, floor: 2 }, { x: 0.380, y: 0.735, floor: 2 },
-    { x: 0.110, y: 0.845, floor: 2 }, { x: 0.200, y: 0.845, floor: 2 },
-    { x: 0.290, y: 0.845, floor: 2 }, { x: 0.380, y: 0.845, floor: 2 }
-  ];
+  // Ranjang dipilih menurut jenis kelamin: cewek di kamar kiri, cowok di kamar kanan
+  const FEM_IDS = ['syifa', 'nurma', 'dewi'];
+  function bedFor(id) {
+    const fem = FEM_IDS.includes(id);
+    const list = fem ? BEDS_F : BEDS_M;
+    const order = fem ? FEM_IDS : ['allfin', 'rida', 'ayi', 'sarmain', 'ikhsan', 'bima'];
+    const k = Math.max(0, order.indexOf(id));
+    return list[k % list.length];
+  }
+  function bedApproach(b) {
+    return { x: b.head === 'w' ? b.x + BED_L + 0.02 : b.x - BED_L - 0.02, y: b.y, floor: 2 };
+  }
 
   const CAST = {
     allfin:  { n: 'Allfin',  col: '#2f6fed', hr: '#1e1e26', acc: 'tie',     dot: '#16a34a', w: [0.740, 0.315] },
     rida:    { n: 'Rida',    col: '#f59e0b', hr: '#4a2c18', acc: 'glasses', dot: '#16a34a', w: [0.875, 0.315] },
     sarmain: { n: 'Sarmain', col: '#8b5cf6', hr: '#5a3a1a', acc: 'beret',   dot: '#ef4444', w: [0.245, 0.375] },
-    syifa:   { n: 'Syifa',   col: '#ec4899', hr: '#3b2314', acc: 'headset', dot: '#16a34a', hj: 1, w: [0.195, 0.245] },
+    syifa:   { n: 'Syifa',   col: '#ec4899', hr: '#3b2314', acc: 'headset', dot: '#16a34a', hj: 1, f: 1, w: [0.195, 0.245] },
     ayi:     { n: 'Ayi',     col: '#16a34a', hr: '#18181b', acc: 'pen',     dot: '#16a34a', w: [0.390, 0.295] },
     ikhsan:  { n: 'Ikhsan',  col: '#0ea5e9', hr: '#1e1e26', acc: 'glasses', dot: '#ef4444', w: [0.382, 0.415] },
-    nurma:   { n: 'Nurma',   col: '#e8559b', hr: '#3b2314', acc: 'bag',     dot: '#ef4444', hj: 1, w: [0.495, 0.295] },
-    dewi:    { n: 'Dewi',    col: '#14b8a6', hr: '#2a1a10', acc: 'glasses', dot: '#16a34a', hj: 1, w: [0.595, 0.295] },
+    nurma:   { n: 'Nurma',   col: '#e8559b', hr: '#3b2314', acc: 'bag',     dot: '#ef4444', hj: 1, f: 1, w: [0.495, 0.295] },
+    dewi:    { n: 'Dewi',    col: '#14b8a6', hr: '#2a1a10', acc: 'glasses', dot: '#16a34a', hj: 1, f: 1, w: [0.595, 0.295] },
     bima:    { n: 'Bima',    col: '#ef4444', hr: '#1e1e26', acc: 'cap',     dot: '#16a34a', w: [0.590, 0.415] }
   };
+
+  /* ====== Mesin pose animasi: tiap frame menghitung pose target, lalu dihaluskan (tidak patah-patah) ====== */
+  const PK = ['dx', 'dz', 'rootY', 'bodyY', 'bodyZ', 'bodyRX', 'bodyRZ', 'headRX', 'headRY', 'headRZ',
+    'legLX', 'legRX', 'legLZ', 'legRZ', 'armLX', 'armRX', 'armLZ', 'armRZ'];
+  const poseZero = () => { const o = {}; PK.forEach(k => { o[k] = 0; }); return o; };
+  const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
+  // Putar badan ke depan dengan pinggul sebagai poros (hipH = tinggi pinggul dari lantai)
+  function hipPose(P, th, hipH, hz = 0) {
+    P.bodyRX = th;
+    P.bodyY = hipH - 0.5 * Math.cos(th);
+    P.bodyZ = hz - 0.5 * Math.sin(th);
+  }
+  // Urutan gerakan sholat (semua jamaah serempak)
+  const PRAY_SEQ = [['takbir', 1500], ['qiyam', 2500], ['ruku', 2200], ['itidal', 1600], ['sujud', 2600], ['duduk', 1800], ['sujud', 2600], ['tasyahud', 3200]];
+  const PRAY_TOTAL = PRAY_SEQ.reduce((n, p) => n + p[1], 0);
+  function prayPhase(t) {
+    let m = t % PRAY_TOTAL;
+    for (const [n, d] of PRAY_SEQ) { if (m < d) return n; m -= d; }
+    return 'qiyam';
+  }
+
+  // Pose target satu karakter pada waktu t. st = { moving, climbing }
+  function computePose(a, t, st) {
+    const S = Math.sin, id = a.idx, P = poseZero();
+    let yaw = a._yawIdle, rate = 0.13, ring = false, cig = false;
+
+    if (a.swimming) {
+      ring = true; rate = 0.2; yaw = st.moving ? a._mv : 0.35 * S(t * 0.0006 + id);
+      P.bodyY = -0.35 + S(t * 0.004 + id) * 0.06;
+      if (st.moving) {
+        const sw = S(t * 0.009 + id);
+        P.armLX = -2.2 + sw * 0.8; P.armRX = -2.2 - sw * 0.8;
+        P.legLX = sw * 0.5; P.legRX = -sw * 0.5;
+      } else {
+        const drink = S(t * 0.0011 + id * 2.1) > 0.25; a._drinking = drink;
+        P.armLX = -0.8 + S(t * 0.006 + id) * 0.35;
+        P.armRX = drink ? -2.2 : (-0.8 - S(t * 0.006 + id) * 0.35);
+        P.headRX = drink ? -0.25 : 0.05;
+        P.legLX = S(t * 0.007 + id) * 0.3; P.legRX = -P.legLX;
+      }
+    } else if (a.sleeping && !st.moving) {
+      // Tidur telentang di ranjang, kepala di bantal; badan dipusatkan di tengah ranjang
+      rate = 0.1; yaw = a._bedYaw || 0;
+      const br = S(t * 0.0022 + id);
+      P.rootY = 0.40;
+      P.bodyRX = -Math.PI / 2; P.bodyY = 0.18 + br * 0.012; P.bodyZ = 0.74;
+      P.headRZ = (id % 2 ? 0.14 : -0.14) + br * 0.02; P.headRX = 0.05;
+      if (id % 2) { P.armRX = -1.25; P.armRZ = -0.75; P.armLZ = -0.1; }   // satu tangan di perut
+      else { P.armLZ = -0.12; P.armRZ = 0.12; }
+      P.legLZ = -0.05; P.legRZ = 0.05;
+    } else if (a.lounging && !st.moving) {
+      // Rebahan santai di karpet, tangan di belakang kepala, satu lutut ditekuk
+      rate = 0.12; yaw = 0;
+      P.bodyRX = -Math.PI / 2.25; P.bodyY = 0.32 + S(t * 0.0025 + id) * 0.015; P.bodyZ = 0.22;
+      P.armLX = -2.7; P.armRX = -2.7; P.armLZ = -0.5; P.armRZ = 0.5;
+      P.legLX = -0.5 + S(t * 0.0018 + id) * 0.08; P.legRX = 0.1;
+      P.headRX = 0.1;
+    } else if (a.smoking && !st.moving) {
+      cig = true; yaw = 0.6;
+      const puff = (S(t * 0.0024 + id * 1.7) + 1) * 0.5;
+      P.armRX = -0.35 - puff * 1.45; P.armRZ = -0.15 - puff * 0.35;
+      P.armLX = -1.0; P.armLZ = 0.7;                 // tangan kiri menopang siku
+      P.headRX = puff * 0.14; P.bodyRZ = 0.04; P.bodyY = S(t * 0.003 + id) * 0.015;
+    } else if (a.preaching && !st.moving) {
+      yaw = 0; rate = 0.18;
+      P.armRX = -1.3 + S(t * 0.005) * 0.35; P.armRZ = 0.2;
+      P.armLX = -0.8 + S(t * 0.0042 + 1) * 0.3; P.armLZ = -0.2;
+      P.headRY = S(t * 0.003) * 0.25; P.headRX = S(t * 0.0023) * 0.05;
+      P.bodyY = S(t * 0.003) * 0.02;
+    } else if (a.praying && !st.moving) {
+      yaw = Math.PI; rate = 0.12;                    // menghadap kiblat (mihrab di sisi utara)
+      const ph = prayPhase(t);
+      if (ph === 'takbir') { P.armLX = -2.6; P.armRX = -2.6; P.armLZ = -0.2; P.armRZ = 0.2; }
+      else if (ph === 'qiyam') { P.armLX = -1.0; P.armRX = -1.0; P.armLZ = 0.85; P.armRZ = -0.85; P.headRX = 0.18; }
+      else if (ph === 'ruku') {
+        hipPose(P, 1.45, 0.5); P.legLX = P.legRX = -1.45;
+        P.armLX = P.armRX = -1.65; P.armLZ = -0.05; P.armRZ = 0.05; P.headRX = -0.6;
+      } else if (ph === 'itidal') { P.armLZ = -0.06; P.armRZ = 0.06; P.headRX = 0.05; }
+      else if (ph === 'sujud') {
+        hipPose(P, 1.5, 0.26, -0.05); P.legLX = P.legRX = -0.05;
+        P.armLX = P.armRX = -2.4; P.armLZ = -0.12; P.armRZ = 0.12;
+      } else {                                       // duduk / tasyahud
+        hipPose(P, 0.05, 0.30); P.legLX = P.legRX = 1.35;
+        P.armLX = -0.65; P.armRX = -0.65; P.armLZ = 0.05; P.armRZ = -0.05; P.headRX = 0.12;
+        if (ph === 'tasyahud') { P.armRX = -1.25 + S(t * 0.006) * 0.05; P.armRZ = -0.1; }
+      }
+    } else if (st.moving) {
+      // Jalan: menghadap arah jalan, ayunan tangan-kaki berlawanan, badan sedikit condong
+      rate = 0.3; yaw = a._mv;
+      const step = S(t * (st.climbing ? 0.016 : 0.013) + id), amp = st.climbing ? 0.95 : 0.65;
+      P.legLX = step * amp; P.legRX = -step * amp;
+      P.armLX = -step * 0.55; P.armRX = step * 0.55;
+      P.armLZ = -0.06; P.armRZ = 0.06;
+      P.bodyY = Math.abs(step) * 0.07; P.bodyRX = st.climbing ? 0.18 : 0.06; P.bodyRZ = step * 0.03;
+      P.headRY = -step * 0.06;
+    } else if (a.gamingRig && !a.busy) {
+      // Duduk di kursi/sofa menghadap layar, memegang stik / mouse
+      rate = 0.18; yaw = Math.PI; P.dz = -0.32;
+      const th = S(t * 0.021 + id);
+      P.bodyY = 0.04; P.bodyRX = 0.1 + (S(t * 0.0021 + id) > 0.8 ? 0.1 : 0);
+      P.legLX = P.legRX = -1.45;
+      P.armLX = -1.15 + th * 0.05; P.armRX = -1.15 - th * 0.05; P.armLZ = 0.12; P.armRZ = -0.12;
+      P.headRX = 0.1; P.headRY = S(t * 0.0013 + id) * 0.08;
+    } else if (a.busy) {
+      // Bekerja: mengetik, mengangguk, sesekali melirik
+      rate = 0.22; yaw = Math.PI;
+      if (a.floor === 1 && a.x > 0.70 && a.y < 0.44) yaw = Math.atan2((0.81 - a.x) * WORLD_W, (0.31 - a.y) * WORLD_D);
+      const sw = S(t * 0.011 + id);
+      P.armLX = -0.95 + sw * 0.2; P.armRX = -0.95 - sw * 0.2; P.armLZ = 0.12; P.armRZ = -0.12;
+      P.bodyRX = 0.12; P.headRX = 0.1 + S(t * 0.0017 + id * 1.3) * 0.06; P.headRY = S(t * 0.0009 + id) * 0.12;
+      if (a.txt) P.headRX += S(t * 0.014) * 0.04;
+    } else {
+      // Diam santai: napas, melihat-lihat, gaya tangan berganti-ganti
+      rate = 0.12;
+      const v = Math.floor(t / 6500 + id * 1.7) % 5;
+      P.bodyY = S(t * 0.003 + id) * 0.025; P.bodyRZ = S(t * 0.0012 + id) * 0.025;
+      P.headRY = S(t * 0.0007 + id * 1.9) * 0.45; P.headRX = S(t * 0.0011 + id) * 0.05;
+      P.armLX = S(t * 0.0016 + id) * 0.06; P.armRX = -S(t * 0.0016 + id) * 0.06;
+      P.armLZ = -0.07; P.armRZ = 0.07;
+      if (v === 2) { P.armLX = -1.05; P.armRX = -1.05; P.armLZ = 0.85; P.armRZ = -0.85; }            // tangan dilipat
+      else if (v === 3) { P.armRX = -2.0; P.armRZ = -0.5; P.headRX = 0.12; }                          // memegang dagu
+      else if (v === 4) { P.armRX = -1.4; P.armLX = -1.2; P.armLZ = 0.3; P.armRZ = -0.3; P.headRX = 0.3; } // melihat ponsel
+    }
+    return { p: P, yaw, rate, ring, cig };
+  }
 
   function shadeHex(hex, amt) {
     const n = parseInt(hex.slice(1), 16);
@@ -656,7 +832,8 @@
     { t: 'Dubbing & Rekaman', x: 0.19, y: 0.48, floor: 2 },
     { t: 'Naskah & Video AI', x: 0.44, y: 0.48, floor: 2 },
     { t: 'Kafe Luas Lt.2',    x: 0.71, y: 0.48, floor: 2 },
-    { t: 'Kamar Tidur Lt.2',  x: 0.28, y: 0.92, floor: 2 }
+    { t: 'Kamar Cewek', x: 0.17, y: 0.92, floor: 2 },
+    { t: 'Kamar Cowok', x: 0.415, y: 0.92, floor: 2 }
   ];
 
   class OfficeEngine {
@@ -1020,12 +1197,41 @@
       return this._addBoxTo(this.scene, x1, y1, x2, y2, h, color, yBase, opt);
     }
 
-    _glassWall(x1, y1, x2, y2, h = 2.6) {
-      this._box(x1, y1, x2, y2, h, '#cceeff', 0, {
-        mat: { transparent: true, opacity: 0.24 }, cast: false, outline: false
+    // Tembok penuh dengan jendela kecil (pengganti sekat kaca). o.wins = titik tengah jendela (koordinat denah),
+    // kalau kosong dibuat otomatis; wins: [] = tembok polos tanpa jendela.
+    _windowWall(x1, y1, x2, y2, h = 2.6, o = {}) {
+      const grp = o.group || this.scene, by = o.baseY || 0;
+      const col = o.color || '#efe6d8';
+      const alongX = (x2 - x1) * WORLD_W >= (y2 - y1) * WORLD_D;
+      const a0 = alongX ? x1 : y1, a1 = alongX ? x2 : y2;
+      const unit = alongX ? WORLD_W : WORLD_D;
+      const Lw = (a1 - a0) * unit;
+      const winW = (o.winW || 0.9) / unit;
+      const sill = o.sill || 1.2, top = Math.min(o.top || 1.95, h - 0.25);
+      let wins = o.wins;
+      if (!wins) {
+        wins = [];
+        if (Lw >= 1.8) { const n = Math.max(1, Math.round(Lw / 4.5)); for (let i = 0; i < n; i++) wins.push(a0 + (a1 - a0) * (i + 0.5) / n); }
+      }
+      wins = wins.filter(c => c - winW / 2 > a0 && c + winW / 2 < a1).sort((m, n) => m - n);
+      const seg = (s0, e0, hh, yb, color, opt) => {
+        if (e0 - s0 <= 1e-4 || hh <= 0.001) return null;
+        return alongX ? this._addBoxTo(grp, s0, y1, e0, y2, hh, color, by + yb, opt || {})
+                      : this._addBoxTo(grp, x1, s0, x2, e0, hh, color, by + yb, opt || {});
+      };
+      let cur = a0;
+      wins.forEach(c => {
+        const ws = c - winW / 2, we = c + winW / 2;
+        seg(cur, ws, h, 0, col);                                   // tembok di kiri jendela
+        seg(ws, we, sill, 0, col);                                 // bawah jendela
+        seg(ws, we, h - top, top, col);                            // atas jendela
+        seg(ws, we, top - sill, sill, '#cfeaff', { mat: { transparent: true, opacity: 0.32 }, cast: false, outline: false }); // kaca kecil
+        seg(c - 0.03 / unit, c + 0.03 / unit, top - sill, sill, '#3b2516', { cast: false, outline: false }); // kusen tengah
+        seg(ws - 0.04 / unit, we + 0.04 / unit, 0.06, sill - 0.06, '#c9b79c', { cast: false, outline: false }); // ambang
+        cur = we;
       });
-      this._box(x1, y1, x2, y2, 0.11, '#262335', h, { cast: false });
-      this._box(x1, y1, x2, y2, 0.11, '#262335', 0, { cast: false });
+      seg(cur, a1, h, 0, col);
+      seg(a0, a1, 0.11, h, '#262335', { cast: false });            // lis atas
     }
 
     _plant(nx, ny, s = 1) {
@@ -1241,14 +1447,14 @@
       this._box(0.05, 0.12, 0.068, 0.90, 3.4, '#ede0d4', 0);
       this._box(0.955, 0.12, 0.97, 0.56, 3.4, '#ede0d4', 0);
 
-      // Sekat kaca antar ruangan
-      this._glassWall(0.28, 0.14, 0.292, 0.44, 2.8);
-      this._glassWall(0.70, 0.14, 0.712, 0.44, 2.8);
-      this._glassWall(0.71, 0.445, 0.86, 0.458, 2.6);
-      this._glassWall(0.26, 0.545, 0.272, 0.89, 2.6);
-      this._glassWall(0.455, 0.545, 0.467, 0.89, 2.6);
-      this._glassWall(0.655, 0.545, 0.667, 0.89, 2.6);
-      this._glassWall(0.855, 0.545, 0.867, 0.89, 2.6);
+      // Sekat antar ruangan: tembok dengan jendela kecil (bukan kaca)
+      this._windowWall(0.28, 0.14, 0.292, 0.44, 2.8);
+      this._windowWall(0.70, 0.14, 0.712, 0.44, 2.8);
+      this._windowWall(0.71, 0.445, 0.86, 0.458, 1.7, { sill: 0.85, top: 1.4 }); // menghadap kamera: dibuat lebih rendah agar isi ruangan tetap terlihat
+      this._windowWall(0.26, 0.545, 0.272, 0.89, 2.6);
+      this._windowWall(0.455, 0.545, 0.467, 0.89, 2.6);
+      this._windowWall(0.655, 0.545, 0.667, 0.89, 2.6);
+      this._windowWall(0.855, 0.545, 0.867, 0.89, 2.6);
 
       // 1. RUANG SYUTING / STUDIO REKAMAN (Terang merata + Softbox + Kamera)
       this._box(0.072, 0.16, 0.088, 0.36, 2.25, '#22c55e', 0);
@@ -1430,7 +1636,7 @@
 
       const wall2Tex = makeWoodWallTex('#e5c398', '#cfa36e');
       addF2(0.055, 0.13, 0.865, 0.15, 3.15, '#ffffff', 0, { mat: { map: wall2Tex } });
-      addF2(0.055, 0.13, 0.072, 0.89, 3.15, '#efe2cf', 0);
+      this._windowWall(0.055, 0.13, 0.072, 0.89, 3.15, { group: this._f2Group, baseY: FLOOR2_Y, color: '#efe2cf', wins: [0.695, 0.810], sill: 1.3, top: 2.1 }); // dinding barat: jendela kecil di kamar cewek
       addF2(0.852, 0.55, 0.868, 0.89, 3.15, '#efe2cf', 0);
       addF2(0.285, 0.15, 0.298, 0.43, 2.85, '#d6b48a', 0);
       addF2(0.545, 0.15, 0.558, 0.45, 2.85, '#d6b48a', 0);
@@ -1500,16 +1706,47 @@
         addF2(gx - 0.015, 0.695, gx + 0.015, 0.718, 0.48, '#1e1b2e', 0.03);
       });
 
-      // Zona D: Area Tempat Tidur Malam (8 ranjang)
-      const bedCoords = [
-        [0.11, 0.68], [0.20, 0.68], [0.29, 0.68], [0.38, 0.68],
-        [0.11, 0.80], [0.20, 0.80], [0.29, 0.80], [0.38, 0.80]
-      ];
-      const quiltCols = ['#60a5fa', '#f472b6', '#34d399', '#fbbf24', '#a78bfa', '#fb7185', '#38bdf8', '#f97316'];
-      bedCoords.forEach(([bx, by], idx) => {
-        addF2(bx - 0.028, by - 0.042, bx + 0.028, by + 0.042, 0.24, '#8d5b34', 0);
-        addF2(bx - 0.024, by - 0.036, bx + 0.024, by + 0.036, 0.14, quiltCols[idx % quiltCols.length], 0.24);
-        addF2(bx - 0.018, by - 0.032, bx + 0.018, by - 0.014, 0.08, '#ffffff', 0.38, { outline: false });
+      // Zona D: Dua Kamar Tidur Lantai 2 -- Cewek (kiri) & Cowok (kanan), disekat tembok berjendela kecil
+      const RWH = 2.3, rWallCol = '#efe2cf';
+      const rwall = (x1, y1, x2, y2, wins) => this._windowWall(x1, y1, x2, y2, RWH, { group: this._f2Group, baseY: FLOOR2_Y, color: rWallCol, wins, sill: 1.15, top: 1.85 });
+      const [wy1, wy2] = ROOM_WALL_Y;
+      rwall(0.072, wy1, DOOR_F[0], wy2);                 // dinding utara kamar cewek (kiri pintu)
+      rwall(DOOR_F[1], wy1, 0.272, wy2);                 // (kanan pintu)
+      rwall(0.272, wy1, 0.286, 0.885, []);               // sekat tengah antar kamar: polos, tanpa jendela
+      rwall(0.286, wy1, DOOR_M[0], wy2);                 // dinding utara kamar cowok
+      rwall(DOOR_M[1], wy1, 0.545, wy2);
+      // Kusen pintu + papan penanda warna
+      [[DOOR_F, '#f472b6'], [DOOR_M, '#60a5fa']].forEach(([d, col]) => {
+        addF2(d[0], wy1, d[1], wy2, 0.30, '#5b3a22', RWH - 0.30);
+        const cx = (d[0] + d[1]) / 2;
+        addF2(cx - 0.014, wy2, cx + 0.014, wy2 + 0.006, 0.26, col, RWH - 0.62, { outline: false });
+      });
+
+      const makeBed = (b, quilt) => {
+        const w = b.head === 'w';
+        const x1 = b.x - BED_L, x2 = b.x + BED_L, y1 = b.y - BED_D, y2 = b.y + BED_D;
+        addF2(x1, y1, x2, y2, 0.22, '#8d5b34', 0);                                   // rangka
+        addF2(x1 + 0.002, y1 + 0.003, x2 - 0.002, y2 - 0.003, 0.14, '#f3efe6', 0.22, { outline: false }); // kasur
+        addF2(w ? x1 + 0.030 : x1 + 0.003, y1 + 0.003, w ? x2 - 0.003 : x2 - 0.030, y2 - 0.003, 0.16, quilt, 0.22, { outline: false }); // selimut
+        addF2(w ? x1 : x2 - 0.006, y1, w ? x1 + 0.006 : x2, y2, 0.70, '#6b4423', 0);   // papan kepala
+        addF2(w ? x1 + 0.008 : x2 - 0.028, y1 + 0.007, w ? x1 + 0.028 : x2 - 0.008, y2 - 0.007, 0.09, '#ffffff', 0.36, { outline: false }); // bantal
+      };
+      BEDS_F.forEach((b, i) => makeBed(b, BED_QUILTS_F[i % BED_QUILTS_F.length]));
+      BEDS_M.forEach((b, i) => makeBed(b, BED_QUILTS_M[i % BED_QUILTS_M.length]));
+
+      // Karpet lorong, lemari laci, dan lampu gantung tiap kamar
+      addF2(0.146, 0.640, 0.194, 0.87, 0.03, '#fbcfe8', 0.03, { cast: false, outline: false });
+      addF2(0.364, 0.640, 0.467, 0.87, 0.03, '#bfdbfe', 0.03, { cast: false, outline: false });
+      addF2(0.076, 0.638, 0.130, 0.659, 0.95, '#a97c50', 0);
+      addF2(0.202, 0.638, 0.264, 0.659, 0.95, '#a97c50', 0);
+      [[0.172, 0.73], [0.415, 0.73]].forEach(([lx, ly]) => {
+        const lm = new T.MeshLambertMaterial({ color: '#fde68a', emissive: new T.Color('#fbbf24'), emissiveIntensity: 0 });
+        addF2(lx - 0.022, ly - 0.03, lx + 0.022, ly + 0.03, 0.10, '#fde68a', 2.0, { mat: lm, outline: false });
+        const ll = new T.PointLight('#ffe09e', 0, 9, 1.4);
+        ll.position.set(toX(lx), FLOOR2_Y + 1.85, toZ(ly));
+        this._f2Group.add(ll);
+        this._nightOnlyLights.push(ll);
+        this._nightOnlyBulbs.push(lm);
       });
 
       this._f2Group.visible = false;
@@ -1732,7 +1969,7 @@
 
         const spot = REST_SPOTS[(i * 2) % REST_SPOTS.length];
         this.a[id] = {
-          ...p, id, idx: i,
+          ...p, id, idx: i, _mv: 0, _yawIdle: 0.7 * Math.sin(i * 2.3 + 1),
           x: spot.x, y: spot.y,
           floor: 1, path: [], busy: 0, praying: 0, swimming: 0, sleeping: 0, preaching: 0, lounging: 0, smoking: 0, gamingRig: null, pendingSwim: null, pendingRig: null, txt: '',
           wait: 90 + i * 55, facing: 1,
@@ -1865,8 +2102,10 @@
         Object.values(this.a).forEach(a => {
           if (!a.busy && !a.praying && !a.sleeping) {
             a.sleeping = 1; a.swimming = 0; a.lounging = 0; a.smoking = 0; a.gamingRig = null; a.pendingSwim = null; a.pendingRig = null;
-            const bed = F2_BED_SPOTS[a.idx % F2_BED_SPOTS.length];
-            a.path = this._planMove(a, bed.x, bed.y, 2);
+            const bed = bedFor(a.id);
+            a._bedYaw = bed.head === 'w' ? Math.PI / 2 : -Math.PI / 2;
+            const appr = bedApproach(bed);
+            a.path = [...this._planMove(a, appr.x, appr.y, 2), { x: bed.x, y: bed.y, floor: 2 }];
           }
         });
       } else {
@@ -1878,17 +2117,25 @@
 
     _planMove(a, tx, ty, targetFloor = 1) {
       const curFloor = a.floor || 1;
-      if (curFloor === targetFloor) {
-        return findPath(a.x, a.y, tx, ty).map(pt => ({ ...pt, floor: targetFloor }));
-      }
+      const G = f => (f === 2 ? GRID2 : GRID);
+      const seg = (x1, y1, x2, y2, f) => findPath(x1, y1, x2, y2, G(f)).map(pt => ({ ...pt, floor: f }));
+      if (curFloor === targetFloor) return seg(a.x, a.y, tx, ty, targetFloor);
       if (curFloor === 1 && targetFloor === 2) {
-        const p1 = findPath(a.x, a.y, STAIR_BOTTOM.x, STAIR_BOTTOM.y).map(pt => ({ ...pt, floor: 1 }));
-        const p2 = findPath(STAIR_TOP.x, STAIR_TOP.y, tx, ty).map(pt => ({ ...pt, floor: 2 }));
-        return [...p1, ...p2];
+        // naik: ke kaki tangga -> menapaki tangga (pelan) -> turun di koridor Lt.2 -> tujuan
+        return [
+          ...seg(a.x, a.y, STAIR_BOTTOM.x, STAIR_BOTTOM.y, 1),
+          { x: STAIR_TOP.x, y: STAIR_TOP.y, floor: 2, stair: 1 },
+          { x: STAIR_LAND2.x, y: STAIR_LAND2.y, floor: 2 },
+          ...seg(STAIR_LAND2.x, STAIR_LAND2.y, tx, ty, 2)
+        ];
       }
-      const p1 = findPath(a.x, a.y, STAIR_TOP.x, STAIR_TOP.y).map(pt => ({ ...pt, floor: 2 }));
-      const p2 = findPath(STAIR_BOTTOM.x, STAIR_BOTTOM.y, tx, ty).map(pt => ({ ...pt, floor: 1 }));
-      return [...p1, ...p2];
+      // turun: ke koridor Lt.2 -> ke atas tangga -> menuruni tangga (pelan) -> tujuan di Lt.1
+      return [
+        ...seg(a.x, a.y, STAIR_LAND2.x, STAIR_LAND2.y, 2),
+        { x: STAIR_TOP.x, y: STAIR_TOP.y, floor: 2 },
+        { x: STAIR_BOTTOM.x, y: STAIR_BOTTOM.y, floor: 1, stair: 1 },
+        ...seg(STAIR_BOTTOM.x, STAIR_BOTTOM.y, tx, ty, 1)
+      ];
     }
 
     wakeAll(note = 'Bangun & siap kerja!') {
@@ -2136,10 +2383,12 @@
         if (a.path.length) {
           const nxt = a.path[0];
           if (nxt.floor) a.floor = nxt.floor;
-          const dx = nxt.x - a.x, dy = nxt.y - a.y, dist = Math.hypot(dx, dy);
-          if (Math.abs(dx) > 0.0008) a.facing = dx >= 0 ? 1 : -1;
-          if (dist <= speed * 1.25) { a.x = nxt.x; a.y = nxt.y; a.path.shift(); if (!a.path.length && a.pendingRig) a.pendingRig = null; }
-          else { a.x += (dx / dist) * speed; a.y += (dy / dist) * speed; }
+          // gerak dihitung dalam satuan dunia agar kecepatan sama ke segala arah (x lebih lebar dari y pada denah)
+          const dxw = (nxt.x - a.x) * WORLD_W, dyw = (nxt.y - a.y) * WORLD_D, distw = Math.hypot(dxw, dyw);
+          const stepW = speed * WORLD_W * (nxt.stair ? 0.5 : 1);
+          if (distw > 0.02) a._mv = Math.atan2(dxw, dyw);
+          if (distw <= stepW * 1.25) { a.x = nxt.x; a.y = nxt.y; a.path.shift(); if (!a.path.length && a.pendingRig) a.pendingRig = null; }
+          else { a.x += (dxw / distw) * stepW / WORLD_W; a.y += (dyw / distw) * stepW / WORLD_D; }
         } else if (a.pendingSwim && !a.busy && !a.praying && !a.sleeping) {
           a.path = [{ x: a.pendingSwim.x, y: a.pendingSwim.y, floor: 1 }];
           a.swimming = 1;
@@ -2198,64 +2447,34 @@
         }
 
         const moving = a.path.length > 0;
-        const floorBase = (a.floor === 2 ? FLOOR2_Y : 0);
+        // tinggi lantai dihaluskan agar naik/turun tangga terlihat mulus
+        const tb = (a.floor === 2 ? FLOOR2_Y : 0);
+        if (a._by === undefined) a._by = tb;
+        else { a._by += (tb - a._by) * 0.08; if (Math.abs(tb - a._by) < 0.02) a._by = tb; }
+        const climbing = Math.abs(tb - a._by) > 0.3;
+        const floorBase = a._by;
         const wx = toX(a.x), wz = toZ(a.y);
         const m3 = a.mesh3d;
         const onCurFloor = (a.floor || 1) === this._viewFloor;
 
+        // pose target -> dihaluskan -> diterapkan ke model 3D
+        const tp = computePose(a, t, { moving, climbing });
+        const cur = a._p || (a._p = poseZero());
+        PK.forEach(k => { cur[k] += (tp.p[k] - cur[k]) * tp.rate; });
+        a._yaw = a._yaw === undefined ? tp.yaw : a._yaw + angDiff(a._yaw, tp.yaw) * Math.min(0.5, tp.rate * 1.3);
+
         m3.root.visible = onCurFloor;
-        m3.root.position.set(wx, floorBase, wz);
-
-        m3.bodyPivot.rotation.set(0, 0, 0);
-        m3.bodyPivot.position.set(0, 0, 0);
-        m3.headGroup.rotation.set(0, 0, 0);
-        m3.legL.rotation.set(0, 0, 0);
-        m3.legR.rotation.set(0, 0, 0);
-        m3.armL.rotation.set(0, 0, 0);
-        m3.armR.rotation.set(0, 0, 0);
-        m3.swimRing.visible = false;
-        m3.cigGroup.visible = false;
-
-        if (a.swimming && !moving) {
-          const drinkPhase = Math.sin(t * 0.0011 + a.idx * 2.1) > 0.25;
-          a._drinking = drinkPhase;
-          m3.swimRing.visible = true;
-          m3.bodyPivot.position.y = -0.35 + Math.sin(t * 0.004 + a.idx) * 0.06;
-          m3.armL.rotation.x = -0.8 + Math.sin(t * 0.006 + a.idx) * 0.35;
-          m3.armR.rotation.x = drinkPhase ? -2.2 : (-0.8 - Math.sin(t * 0.006 + a.idx) * 0.35);
-        } else if (a.sleeping && !moving) {
-          m3.root.position.y = floorBase + 0.36;
-          m3.bodyPivot.rotation.x = -Math.PI / 2;
-          m3.bodyPivot.position.set(0, 0.18, 0.28 + Math.sin(t * 0.0022 + a.idx) * 0.012);
-        } else if (a.lounging && !moving) {
-          m3.bodyPivot.rotation.x = -Math.PI / 2.25;
-          m3.bodyPivot.position.set(0, 0.32, 0.22 + Math.sin(t * 0.0025 + a.idx) * 0.015);
-        } else if (a.smoking && !moving) {
-          m3.cigGroup.visible = true;
-          m3.root.rotation.y = 0.25;
-          const puffWave = (Math.sin(t * 0.0024 + a.idx * 1.7) + 1) * 0.5;
-          m3.armR.rotation.x = -0.35 - puffWave * 1.45;
-          m3.armR.rotation.z = -0.15 - puffWave * 0.35;
-          m3.headGroup.rotation.x = puffWave * 0.14;
-        } else if (a.preaching && !moving) {
-          m3.armR.rotation.x = -1.35 + Math.sin(t * 0.005) * 0.25;
-          m3.headGroup.rotation.y = Math.sin(t * 0.003) * 0.18;
-        } else if (moving) {
-          const step = Math.sin(t * 0.014 + a.idx);
-          m3.legL.rotation.x = step * 0.65;
-          m3.legR.rotation.x = -step * 0.65;
-          m3.armL.rotation.x = -step * 0.55;
-          m3.armR.rotation.x = step * 0.55;
-          m3.bodyPivot.position.y = Math.abs(step) * 0.07;
-          m3.root.rotation.y = a.facing < 0 ? -Math.PI / 2 : Math.PI / 2;
-        } else if (a.busy) {
-          const workSwing = Math.sin(t * 0.011 + a.idx);
-          m3.armL.rotation.x = -0.85 + workSwing * 0.22;
-          m3.armR.rotation.x = -0.85 - workSwing * 0.22;
-          m3.bodyPivot.rotation.x = 0.14;
-        } else {
-          m3.bodyPivot.position.y = Math.sin(t * 0.003 + a.idx) * 0.025;
-        }
+        m3.root.position.set(wx + cur.dx, floorBase + cur.rootY, wz + cur.dz);
+        m3.root.rotation.set(0, a._yaw, 0);
+        m3.bodyPivot.rotation.set(cur.bodyRX, 0, cur.bodyRZ);
+        m3.bodyPivot.position.set(0, cur.bodyY, cur.bodyZ);
+        m3.headGroup.rotation.set(cur.headRX, cur.headRY, cur.headRZ);
+        m3.legL.rotation.set(cur.legLX, 0, cur.legLZ);
+        m3.legR.rotation.set(cur.legRX, 0, cur.legRZ);
+        m3.armL.rotation.set(cur.armLX, 0, cur.armLZ);
+        m3.armR.rotation.set(cur.armRX, 0, cur.armRZ);
+        m3.swimRing.visible = tp.ring;
+        m3.cigGroup.visible = tp.cig;
 
         // Update kepulan asap 3D saat merokok di kafe
         m3.smokePuffs.forEach((pf, k) => {
