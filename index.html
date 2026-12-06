@@ -338,6 +338,8 @@ video{width:100%;max-height:58vh;border-radius:14px;background:#090812;border:1p
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="https://js.puter.com/v2/"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="supabaseClient.js"></script>
 <script src="aiRouter.js"></script>
 <script src="officeEngine.js"></script>
 <script src="aiPipeline.js"></script>
@@ -392,7 +394,7 @@ $('#rvAll').onclick=async()=>{const q=prompt('Instruksi revisi untuk seluruh nas
 const QK='kav-quota-v1',PT=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'});
 let Q=null;try{Q=JSON.parse(localStorage.getItem(QK))}catch(e){}
 if(!Q||!Q.accs)Q={accs:[{n:'Gemini Pro',lim:3,per:'day',used:0,key:''},{n:'Cadangan Plus',lim:10,per:'month',used:0,key:''}]};
-const qLeft=a=>Math.max(0,a.lim-a.used),qSave=()=>{try{localStorage.setItem(QK,JSON.stringify(Q))}catch(e){}};
+const qLeft=a=>Math.max(0,a.lim-a.used),qSave=()=>{try{localStorage.setItem(QK,JSON.stringify(Q))}catch(e){}window.AllwaDB&&AllwaDB.ready&&AllwaDB.saveQuota(Q)};
 function qRoll(){const d=PT(),m=d.slice(0,7);Q.accs.forEach(a=>{const k=a.per=='day'?d:m;if(a.key!==k){a.key=k;a.used=0}});qSave()}
 const qText=()=>{qRoll();return Q.accs.map(a=>`${a.n}: sisa ${qLeft(a)}/${a.lim} ${a.per=='day'?'hari ini':'bulan ini'}`).join(' Â· ')};
 function dewiSay(extra){qRoll();const left=Q.accs.reduce((n,a)=>n+qLeft(a),0);
@@ -417,6 +419,7 @@ $('#vpGo').onclick=async()=>{if(!S.length)return;off.work('sarmain','Prompt Veoâ
 $('#veoBtn').onclick=()=>{veoRows();dewiSay();$('#dVeo').showModal()};
 $('#veoClose').onclick=()=>{$('#dVeo').close()};
 setTimeout(()=>dewiSay(),1500);
+if(window.AllwaDB&&AllwaDB.ready){const pull=async()=>{const r=await AllwaDB.loadQuota();if(r&&r.accs){Q=r;try{localStorage.setItem(QK,JSON.stringify(Q))}catch(e){}dewiSay()}};pull();AllwaDB.onAuth(u=>{if(u)pull()})}
 
 /* ===== Allfin Bangunkan Tim + Chat Interaktif dengan AI ===== */
 const ROLES = {
