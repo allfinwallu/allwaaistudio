@@ -353,8 +353,8 @@ $('#resetCam').onclick=()=>off.resetCamera();
 Object.keys(STYLES).forEach(k=>$('#style').add(new Option(k,k)));
 let topic='',idea='',S=[],busy=0;
 const mk=(t,i=0)=>({text:t,who:['allfin','nurma'][i%2],dT:1,dI:1,dV:1,dC:1}),GEN=k=>PRESENTERS[k].f?1:0;
-const TOON='Kartun flat 2D (Shorts)';
-$('#style').onchange=()=>{S.forEach(s=>{s.dI=1;s.dC=1;s.dT=1});if($('#style').value===TOON)$('#caps').value='big'};
+const TOON_STYLE='Kartun flat 2D (Shorts)';
+$('#style').onchange=()=>{S.forEach(s=>{s.dI=1;s.dC=1;s.dT=1});if($('#style').value===TOON_STYLE)$('#caps').value='big'};
 $('#go').onclick=async()=>{topic=$('#topic').value.trim();if(!topic)return $('#topic').focus();
  AIPipeline.audioCtx();$('#go').disabled=1;$('#ideas').textContent='';off.work('allfin','Silakan, tim!');off.work('rida','Cari ide…');stat('Rida mencari ide…');
  const a=await AIPipeline.ideas(topic);off.rest('rida');off.rest('allfin');
@@ -366,7 +366,7 @@ $('#cancelS').onclick=()=>{$('#dS').close();off.rest('allfin');stat('Dibatalkan.
 $('#ok').onclick=async()=>{const L=$('#txt').value.split('\n').map(s=>s.trim()).filter(Boolean);if(!L.length)return;
  S=L.map((t,i)=>{const o=S[i];if(o&&o.text===t)return o;const n=mk(t,i);if(o)n.who=o.who;return n});$('#dS').close();off.rest('allfin');await produce()};
 async function produce(){if(busy)return;busy=1;$('#rerender').disabled=1;try{
- const toon=$('#style').value===TOON;
+ const toon=$('#style').value===TOON_STYLE;
  const T=S.filter(s=>s.dT);
  if(T.length){off.work('sarmain','Storyboard…');stat(toon?'Sarmain merancang adegan kartun (gratis, digambar langsung)…':'Sarmain menyusun storyboard…');const ctx=[topic,idea].filter(Boolean).join(' - ');
   if(toon){const p=await AIPipeline.toonPlan(T.map(s=>s.text),ctx);T.forEach((s,i)=>{s.toon=p[i];s.dT=0})}
