@@ -51,3 +51,9 @@ Pilih gaya **Animasi 2D hidup (gratis)** di menu Gaya. Tidak perlu generator gam
 
 Berkas baru: `animDirector.js`, `naturalVoice.js`, `toonEngine.js`. Perubahan kecil: `aiPipeline.js` (`voiceScene`, `ttsRaw`), `index.html`, `sw.js`, `aiRouter.js` (label).
 Catatan: API Puter/Pollinations adalah layanan pihak ketiga; nama model/opsi bisa berubah. Bila suatu opsi gagal, pipeline otomatis lanjut ke cadangan berikutnya.
+
+## Video Tersimpan (riwayat generate)
+Tombol **📁 Video Tersimpan** (di bawah panel produksi) membuka daftar semua video yang pernah dibuat. Setiap render selesai otomatis tersimpan
+(`videoLibrary.js`, IndexedDB di perangkat ini, tidak dikirim ke server). Per video: putar, unduh, ganti nama, **pakai naskah lagi** (naskah, pembawa, dan
+rencana animasi dimuat ulang untuk dirender ulang), dan hapus. Ada juga "Hapus semua" dan info pemakaian penyimpanan.
+Catatan: data terikat pada browser/aplikasi yang sama; membersihkan data situs akan menghapus riwayat, jadi unduh video penting.

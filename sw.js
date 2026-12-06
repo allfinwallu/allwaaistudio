@@ -1,7 +1,7 @@
 /* sw.js - cache cangkang aplikasi agar bisa dipasang (PWA) dan terbuka cepat. API tidak pernah di-cache. */
 const V = 'allwa-v1';
 const SHELL = ['./', 'index.html', 'supabaseClient.js', 'classaiModels.js', 'aiRouter.js', 'officeEngine.js',
-  'aiPipeline.js', 'aiCollab.js', 'videoRenderer.js', 'toonEngine.js', 'naturalVoice.js', 'animDirector.js', 'office-bg.jpg', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+  'aiPipeline.js', 'aiCollab.js', 'videoRenderer.js', 'toonEngine.js', 'naturalVoice.js', 'animDirector.js', 'videoLibrary.js', 'office-bg.jpg', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

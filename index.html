@@ -293,6 +293,7 @@ video{width:100%;max-height:58vh;border-radius:14px;background:#090812;border:1p
  <div class="allfin-bar">
   <button type="button" class="s" id="wakeBtn">⏰ Allfin Bangunkan Tim</button>
   <button type="button" class="s" id="aiSetBtn">⚙️ Pengaturan AI</button>
+  <button type="button" class="s" id="libBtn">📁 Video Tersimpan</button>
   <span style="font-size:12px;color:var(--mut)" id="wakeStat"></span>
  </div>
  <div id="qline"></div>
@@ -334,6 +335,12 @@ video{width:100%;max-height:58vh;border-radius:14px;background:#090812;border:1p
 <h2 style="margin-top:16px;font-size:15px">Revisi per adegan (pembawa narasi, teks, gambar)</h2><div id="rows"></div>
 <button id="rerender">Render ulang (hanya yang berubah)</button><button class="s" id="rvAll">Revisi semua dengan AI</button></dialog>
 
+<dialog id="dLib"><h2>📁 Video Tersimpan</h2>
+<p style="margin:0 0 8px;font-size:13px;color:var(--mut)">Setiap video yang selesai dibuat tersimpan otomatis di perangkat ini (tidak dikirim ke server). <span id="libUse"></span></p>
+<video id="libV" controls playsinline style="display:none;width:100%;max-height:46vh;background:#000;border-radius:12px;margin-bottom:8px"></video>
+<div id="libRows" style="max-height:44vh;overflow:auto"></div>
+<button class="s" id="libClear">🗑️ Hapus semua</button><button class="s" id="libClose">Tutup</button></dialog>
+
 <dialog id="dVeo"><h2>🎥 Klip Veo dari Gemini (opsional)</h2>
 <p style="margin:0 0 8px;font-size:13px;color:var(--mut)">Salin prompt, buat klip di aplikasi Gemini, unduh, lalu unggah di sini. Klip menjadi latar adegan (suaranya dimatikan, narasi tetap dari tim kita).</p>
 <div id="qedit"></div><button id="vpGo">Siapkan semua prompt</button><a class="btn" target="_blank" rel="noopener" href="https://gemini.google.com/app">Buka Gemini</a><button class="s" id="veoClose">Selesai</button>
@@ -353,6 +360,7 @@ video{width:100%;max-height:58vh;border-radius:14px;background:#090812;border:1p
 <script src="aiCollab.js"></script>
 <script src="videoRenderer.js"></script>
 <script src="toonEngine.js"></script>
+<script src="videoLibrary.js"></script>
 <script>if("serviceWorker"in navigator&&/^https?:$/.test(location.protocol))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
 <script>
 const $=s=>document.querySelector(s),stat=t=>$('#stat').textContent=t;
@@ -398,7 +406,7 @@ async function produce(){if(busy)return;busy=1;$('#rerender').disabled=1;try{
  off.work('bima','Render 0%');
  const{blob,ext}=await new VideoRenderer().render(S,p=>{off.say('bima','Render '+p+'%');stat('Bima merender video '+p+'%…')},{mood:$('#mood').value,caps:$('#caps').value,toon});off.rest('bima');
  if($('#v').src&&$('#v').src.startsWith('blob:'))URL.revokeObjectURL($('#v').src);
- const url=URL.createObjectURL(blob);$('#v').src=url;$('#dl').href=url;$('#dl').download='allza-studio-ai.'+ext;rows();
+ const url=URL.createObjectURL(blob);$('#v').src=url;saveToLib(blob,ext);$('#dl').href=url;$('#dl').download='allza-studio-ai.'+ext;rows();
  stat((miss?`Video jadi. ${miss} gambar/suara gagal dibuat dan diganti cadangan.`:'Video jadi!')+(vfail?` ${vfail} klip video AI gagal (tidak ditagih), adegan itu memakai gambar latar.`:''));off.work('allfin','Cek video');$('#dV').showModal();
 }catch(e){console.error(e);['sarmain','ikhsan','syifa','bima'].forEach(k=>off.rest(k));stat('Gagal: '+e.message)}finally{busy=0;$('#rerender').disabled=0}}
 function rows(){const box=$('#rows');box.textContent='';S.forEach((s,i)=>{const r=document.createElement('div');r.className='row';
@@ -414,6 +422,34 @@ $('#rerender').onclick=async()=>{
 $('#closeV').onclick=()=>{$('#dV').close();off.rest('allfin')};
 $('#rvAll').onclick=async()=>{const q=prompt('Instruksi revisi untuk seluruh naskah:','lebih lucu dan lebih singkat');if(!q)return;$('#dV').close();off.work('nurma','Merevisi…');stat('Nurma merevisi naskah…');
  const a=await AIPipeline.revise(S.map(s=>s.text),q);off.rest('nurma');if(a)S=a.map(mk);else stat('Revisi AI gagal, edit naskah manual.');openScript()};
+
+
+/* ===== Video Tersimpan (riwayat generate) ===== */
+const fmtB=b=>b>=1048576?(b/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(b/1024))+' KB';
+async function saveToLib(blob,ext){try{
+ const dur=S.reduce((a,s)=>a+(s.buf?s.buf.duration+.7:4),0);
+ await VideoLibrary.save(blob,{title:idea||topic||'Video',ext,dur,style:$('#style').value,topic,scenes:S.map(s=>({text:s.text,who:s.who,toon:s.toon||null}))});
+}catch(e){console.warn('simpan video gagal',e);stat('Video jadi, tetapi gagal disimpan ke riwayat: '+e.message)}}
+let libUrl=null;const libRev=()=>{if(libUrl){URL.revokeObjectURL(libUrl);libUrl=null}};
+async function libOpen(){const box=$('#libRows');box.textContent='Memuat…';if(!$('#dLib').open)$('#dLib').showModal();
+ let L=[];try{L=await VideoLibrary.list();const u=await VideoLibrary.usage();$('#libUse').textContent=`${u.count} video · ${fmtB(u.used)}`+(u.quota?` dari sekitar ${fmtB(u.quota)} tersedia`:'')}catch(e){box.textContent='Penyimpanan tidak tersedia: '+e.message;return}
+ box.textContent='';if(!L.length){box.textContent='Belum ada video. Video yang selesai dibuat akan muncul di sini.';return}
+ L.forEach(m=>{const r=document.createElement('div');r.className='row';r.style.alignItems='flex-start';
+  const d=new Date(m.ts).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'});
+  r.innerHTML='<img style="width:54px;height:96px;object-fit:cover;border-radius:8px;background:#222;flex:none"><div style="flex:1;min-width:0"><b class="t" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></b><span style="font-size:11.5px;color:var(--mut)"></span><div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px"><button class="s p">▶ Putar</button><a class="btn d" style="margin:0;padding:8px 10px;font-size:12px">⬇ Unduh</a><button class="s n">✏️ Ganti nama</button><button class="s u">📝 Pakai naskah</button><button class="s x">🗑️</button></div></div>';
+  const q=x=>r.querySelector(x);if(m.thumb)q('img').src=m.thumb;q('.t').textContent=m.title;
+  q('span').textContent=d+' · '+(m.dur?Math.round(m.dur)+' dtk · ':'')+fmtB(m.size)+(m.style?' · '+m.style:'');
+  q('.p').onclick=async()=>{const b=await VideoLibrary.get(m.id);if(!b)return;libRev();libUrl=URL.createObjectURL(b);const v=$('#libV');v.style.display='block';v.src=libUrl;v.play().catch(()=>{});v.scrollIntoView({block:'nearest'})};
+  q('.d').onclick=async e=>{const a=e.currentTarget;if(a.href&&a.dataset.ok)return;e.preventDefault();const b=await VideoLibrary.get(m.id);if(!b)return;a.href=URL.createObjectURL(b);a.download=(m.title.replace(/[^\p{L}\p{N} ._-]/gu,'').trim()||'video')+'.'+m.ext;a.dataset.ok=1;a.click()};
+  q('.n').onclick=async()=>{const t=prompt('Nama video:',m.title);if(!t||!t.trim())return;await VideoLibrary.rename(m.id,t.trim());libOpen()};
+  q('.u').onclick=()=>{if(!m.scenes||!m.scenes.length)return alert('Naskah video ini tidak tersimpan.');if(busy)return alert('Tunggu proses yang berjalan selesai.');
+   topic=m.topic||'';idea=m.title;S=m.scenes.map((c,i)=>Object.assign(mk(c.text,i),{who:c.who||'allfin'}));libRev();$('#dLib').close();openScript()};
+  q('.x').onclick=async()=>{if(!confirm('Hapus video "'+m.title+'" dari riwayat?'))return;await VideoLibrary.remove(m.id);libOpen()};
+  box.append(r)})}
+$('#libBtn').onclick=libOpen;
+$('#libClose').onclick=()=>{libRev();$('#libV').pause();$('#dLib').close()};
+$('#dLib').addEventListener('close',()=>{libRev();$('#libV').removeAttribute('src');$('#libV').style.display='none'});
+$('#libClear').onclick=async()=>{if(!confirm('Hapus SEMUA video tersimpan? Ini tidak bisa dibatalkan.'))return;await VideoLibrary.clear();libOpen()};
 
 /* ===== Kuota Veo + klip manual (Dewi, Admin Kuota) ===== */
 const QK='kav-quota-v1',PT=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'});
