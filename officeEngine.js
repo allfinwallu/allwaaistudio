@@ -1,4 +1,4 @@
-/* officeEngine.js v7.1 - Lt.1 lebih sering dikunjungi, kegiatan Lt.2 berbobot (karpet dibatasi) | karakter menyebar antar lantai, balkon merokok Lt.2, kota kecil di sekitar kantor: ruko & rumah menyambung, gedung di seberang jalan, taman + lapangan di belakang, pejalan kaki & lalu lintas hidup */
+/* officeEngine.js v7.2 (+ rapat tim AI di Ruang Diskusi Lt.1) | v7.1 - Lt.1 lebih sering dikunjungi, kegiatan Lt.2 berbobot (karpet dibatasi) | karakter menyebar antar lantai, balkon merokok Lt.2, kota kecil di sekitar kantor: ruko & rumah menyambung, gedung di seberang jalan, taman + lapangan di belakang, pejalan kaki & lalu lintas hidup */
 (() => {
   const GW = 64, GH = 36;
   const WORLD_W = 32, WORLD_D = 18;
@@ -304,6 +304,14 @@
     return 'qiyam';
   }
 
+  // Rapat tim AI di Ruang Diskusi Lt.1: berdiri mengelilingi meja rapat (urutan: sisi utara dulu supaya wajah menghadap kamera)
+  const MEET_CENTER = { x: 0.81, y: 0.312 };
+  const MEET_BOARD = { x: 0.815, y: 0.195, fx: 0.815, fy: 0.14 };   // penulis di whiteboard
+  const MEET_SPOTS = [
+    { x: 0.790, y: 0.245 }, { x: 0.838, y: 0.245 }, { x: 0.742, y: 0.292 }, { x: 0.882, y: 0.292 },
+    { x: 0.742, y: 0.338 }, { x: 0.882, y: 0.338 }, { x: 0.790, y: 0.385 }, { x: 0.838, y: 0.385 }
+  ];
+
   // Pose target satu karakter pada waktu t. st = { moving, climbing }
   function computePose(a, t, st) {
     const S = Math.sin, id = a.idx, P = poseZero();
@@ -395,6 +403,30 @@
       P.legLX = P.legRX = -1.45;
       P.armLX = -1.15 + th * 0.05; P.armRX = -1.15 - th * 0.05; P.armLZ = 0.12; P.armRZ = -0.12;
       P.headRX = 0.1; P.headRY = S(t * 0.0013 + id) * 0.08;
+    } else if (a.meeting && !st.moving) {
+      // Rapat tim: berdiri di meja rapat. Pembicara bergestur, pendengar menoleh ke pembicara dan mengangguk
+      const M = a.meeting, talking = !!a.txt, heat = !!M.heat;
+      const tg = M.look || { x: M.fx, y: M.fy };
+      rate = talking ? 0.24 : 0.18;
+      yaw = Math.atan2((tg.x - a.x) * WORLD_W, (tg.y - a.y) * WORLD_D);
+      if (M.board && !talking) {
+        // menulis di whiteboard
+        yaw = Math.PI; P.bodyRX = 0.05; P.headRX = -0.12; P.headRY = S(t * 0.003 + id) * 0.1;
+        P.armRX = -2.35 + S(t * 0.007 + id) * 0.22; P.armRZ = -0.18; P.armLX = -0.3; P.armLZ = 0.1;
+      } else if (talking) {
+        const k = heat ? 1.6 : 1;
+        P.armRX = (heat ? -1.9 : -1.15) + S(t * 0.009 + id) * 0.5 * k; P.armRZ = -0.3 + S(t * 0.007 + id) * 0.2 * k;
+        P.armLX = -0.85 + S(t * 0.0075 + id + 1) * 0.4 * k; P.armLZ = 0.25;
+        P.headRX = 0.05 + S(t * 0.013) * 0.07; P.headRY = S(t * 0.004 + id) * 0.16;
+        P.bodyRX = heat ? 0.14 : 0.06; P.bodyY = S(t * 0.011 + id) * 0.022 * k; P.bodyRZ = heat ? S(t * 0.006 + id) * 0.05 : 0;
+      } else {
+        const v = Math.floor(t / 5200 + id * 1.7) % 3;
+        P.bodyRX = 0.08; P.headRX = 0.06 + Math.max(0, S(t * 0.0055 + id * 2.3)) * 0.14;   // mengangguk
+        P.bodyY = S(t * 0.003 + id) * 0.015;
+        if (v === 0) { P.armLX = -1.0; P.armRX = -1.0; P.armLZ = 0.12; P.armRZ = -0.12; }                        // tangan di meja
+        else if (v === 1) { P.armLX = -1.05; P.armRX = -1.05; P.armLZ = 0.85; P.armRZ = -0.85; }                  // tangan dilipat
+        else { P.armRX = -2.0; P.armRZ = -0.5; P.armLX = -0.4; P.headRX = 0.12; }                                // memegang dagu
+      }
     } else if (a.busy) {
       // Bekerja: mengetik, mengangguk, sesekali melirik
       rate = 0.22; yaw = Math.PI;
@@ -2847,6 +2879,77 @@
 
     say(id, t) { if (this.a[id]) this.a[id].txt = t || ''; }
 
+    /* ===== Rapat tim AI di Ruang Diskusi Lt.1 =====
+       gather(ids,{presenter,focus}) -> semua jalan ke meja rapat; waitArrive(ids) -> Promise sampai tiba;
+       speak(id,teks,ms,keId,panas) -> gelembung ucapan + gestur; disperse(ids) -> bubar */
+    gather(ids, o = {}) {
+      const list = ids.filter(id => this.a[id]);
+      if (this._viewFloor !== 1) this.setFloor(1);
+      const free = MEET_SPOTS.slice();
+      list.forEach(id => {
+        const a = this.a[id];
+        a.busy = 1; a.praying = 0; a.swimming = 0; a.sleeping = 0; a.lounging = 0; a.smoking = 0; a.preaching = 0;
+        a.gamingRig = null; a.pendingSwim = null; a.pendingRig = null; a.txt = '';
+        const board = o.presenter === id, sp = board ? MEET_BOARD : (free.shift() || MEET_SPOTS[0]);
+        a.meeting = { fx: board ? MEET_BOARD.fx : MEET_CENTER.x, fy: board ? MEET_BOARD.fy : MEET_CENTER.y, board, look: null, heat: 0 };
+        a.path = this._planMove(a, sp.x, sp.y, 1);
+      });
+      if (o.focus !== false) this.focusRoom();
+    }
+
+    waitArrive(ids, ms = 25000) {
+      return new Promise(res => {
+        const t0 = Date.now();
+        const iv = setInterval(() => {
+          const done = ids.every(id => !this.a[id] || !this.a[id].path.length);
+          if (done || Date.now() - t0 > ms) { clearInterval(iv); res(done); }
+        }, 300);
+      });
+    }
+
+    speak(id, text, ms = 4500, toId, heat) {
+      const a = this.a[id]; if (!a) return;
+      a.txt = text || '';
+      if (a.meeting) {
+        this._meetSpeaker = id;
+        Object.values(this.a).forEach(p => { if (p.meeting) { p.meeting.look = p === a ? null : { x: a.x, y: a.y }; p.meeting.heat = 0; } });
+        const to = toId && this.a[toId];
+        if (to && to.meeting) a.meeting.look = { x: to.x, y: to.y };
+        a.meeting.heat = heat ? 1 : 0;
+      }
+      clearTimeout(a._speakT);
+      a._speakT = setTimeout(() => {
+        if (a.txt !== text) return;
+        a.txt = '';
+        if (a.meeting) {
+          a.meeting.heat = 0;
+          if (this._meetSpeaker === id) Object.values(this.a).forEach(p => { if (p.meeting) p.meeting.look = null; });
+        }
+      }, ms);
+    }
+
+    disperse(ids, o = {}) {
+      ids.forEach(id => { const a = this.a[id]; if (!a) return; a.meeting = null; a.txt = ''; this.rest(id); });
+      if (o.focus !== false) this.unfocusRoom();
+    }
+
+    _hookCam() {
+      if (this._camHooked || !this.controls) return;
+      this._camHooked = 1;
+      this.controls.addEventListener('start', () => { this._camGoal = null; });   // pengguna memegang kamera -> berhenti otomatis
+    }
+    focusRoom() {
+      if (!this.controls) return;
+      const T = window.THREE; this._hookCam();
+      const tg = new T.Vector3(toX(0.81), 0.7, toZ(0.30));
+      this._camGoal = { target: tg, pos: new T.Vector3(tg.x + 0.3, tg.y + 8.6, tg.z + 9.6) };
+    }
+    unfocusRoom() {
+      if (!this.controls) return;
+      const T = window.THREE; this._hookCam();
+      this._camGoal = { target: new T.Vector3(0.4, 0.5, 0.3), pos: new T.Vector3(0.5, 22, 23.5) };
+    }
+
     rest(id) {
       const a = this.a[id]; if (!a) return;
       a.busy = 0; a.txt = ''; a.wait = 45;
@@ -3022,6 +3125,11 @@
     _tick(t) {
       this._updatePrayerSchedule(t);
       this._updateDayNight();
+      if (this._camGoal && this.controls) {
+        const g = this._camGoal;
+        this.controls.target.lerp(g.target, 0.06); this.camera.position.lerp(g.pos, 0.06);
+        if (this.camera.position.distanceTo(g.pos) < 0.08 && this.controls.target.distanceTo(g.target) < 0.08) this._camGoal = null;
+      }
       if (this.controls) this.controls.update();
 
       if (this._exteriorGroup && this.controls) {
