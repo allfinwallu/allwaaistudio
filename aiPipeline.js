@@ -1,4 +1,4 @@
-/* aiPipeline.js v4.0 (+ Mode Narasi "In This Town..." Roblox Story + Suara Natural + Pemutus Sirkuit) */
+/* aiPipeline.js v4.3 (+ Script-Driven 3D Action Director untuk Semua Gaya Bawaan + Multi-Episode + In This Town 3D) */
 const CFG = {
   textUrl: 'https://text.pollinations.ai/',
   imgUrl: 'https://image.pollinations.ai/prompt/',
@@ -6,17 +6,17 @@ const CFG = {
   imgH: 1344,
   imgTimeout: 60000,
   imgTries: 3,
-  scenes: 5
+  scenes: 6
 };
 
+// Gaya bawaan pertama sekarang langsung memakai Panggung 3D Sinematik Bergerak mengikuti naskah (gratis & langsung gerak)
 const STYLES = {
-  'In This Town (Roblox Story)': 'blocky Roblox R6 character style, expressive anime face, dramatic dark town lighting, vibrant contrast, no text',
+  '3D Animasi Bergerak (Bawaan · Ikut Naskah)': 'script_driven_3d_stage',
+  'In This Town 3D (Roblox Story)': 'in_this_town_3d_stage',
+  'Gambar AI 3D Stylized (Pollinations/Router)': 'stylized 3D Pixar-Roblox hybrid animation, expressive 3D characters, dynamic camera angles, volumetric cinematic lighting, no text',
+  'Gambar AI 3D Semi-Realistis': 'unreal engine 5 stylized 3D render, dramatic rim lighting, depth of field, vibrant colors, no text',
   'Animasi 2D hidup (gratis)': 'flat 2D cartoon illustration, thick black outlines, simple geometric shapes, solid flat colors, no text',
-  'Kartun flat 2D (Shorts)': 'flat 2D cartoon illustration, thick black outlines, simple geometric shapes, solid flat colors, same cartoon character with round head and dot eyes in every scene, plain teal classroom wall background, minimal details, no text',
-  'Kartun 3D': 'cartoon 3d illustration, vibrant colors, expressive characters, no text',
-  'Anime': 'anime style illustration, vivid colors, clean linework, no text',
-  'Realistis': 'cinematic realistic photo, dramatic lighting, no text',
-  'Flat minimalis': 'flat vector illustration, clean minimal shapes, no text'
+  'Anime 3D Cel-Shaded': '3D cel-shaded anime style illustration, vivid colors, dynamic perspective, clean linework, no text'
 };
 
 function makeFallbackCanvas(label, style) {
@@ -24,13 +24,7 @@ function makeFallbackCanvas(label, style) {
   cv.width = CFG.imgW;
   cv.height = CFG.imgH;
   const g = cv.getContext('2d');
-  const pal = {
-    'In This Town (Roblox Story)': ['#09090b', '#ef4444', '#14b8a6'],
-    'Kartun 3D': ['#1e1b4b', '#f97316', '#38bdf8'],
-    'Anime': ['#1f1635', '#ec4899', '#a78bfa'],
-    'Realistis': ['#111827', '#d97706', '#94a3b8'],
-    'Flat minimalis': ['#0f172a', '#10b981', '#fef08a']
-  }[style] || ['#1e1b4b', '#fb923c', '#7dd3fc'];
+  const pal = ['#1e1b4b', '#f97316', '#38bdf8'];
 
   const gr = g.createLinearGradient(0, 0, cv.width, cv.height);
   gr.addColorStop(0, pal[0]);
@@ -50,18 +44,14 @@ function makeFallbackCanvas(label, style) {
   g.fill();
   g.globalAlpha = 1;
 
-  g.strokeStyle = 'rgba(255,255,255,0.22)';
-  g.lineWidth = 4;
-  g.strokeRect(36, 36, cv.width - 72, cv.height - 72);
-
   g.fillStyle = '#ffedd5';
   g.font = '800 28px system-ui, sans-serif';
   g.textAlign = 'center';
-  g.fillText('ALLZA STUDIO AI', cv.width / 2, cv.height * 0.36);
+  g.fillText('ALLZA STUDIO AI 3D', cv.width / 2, cv.height * 0.36);
 
   g.fillStyle = '#ffffff';
   g.font = '600 24px system-ui, sans-serif';
-  const words = String(label || 'Adegan Visual').split(/\s+/);
+  const words = String(label || 'Adegan Visual 3D').split(/\s+/);
   let line = '', y = cv.height * 0.46;
   for (const w of words) {
     const test = line ? line + ' ' + w : w;
@@ -72,16 +62,12 @@ function makeFallbackCanvas(label, style) {
     } else line = test;
   }
   if (line) g.fillText(line, cv.width / 2, y);
-
-  g.fillStyle = 'rgba(255,255,255,0.65)';
-  g.font = '500 18px system-ui, sans-serif';
-  g.fillText('Latar Cadangan Otomatis (' + (style || 'Kartun 3D') + ')', cv.width / 2, cv.height - 84);
   return cv;
 }
 
 const NET = {
-  routerTimeout: { text: 50000, image: 90000, voice: 50000, video: 600000 },
-  freeTimeout: { text: 40000, voice: 30000 },
+  routerTimeout: { text: 55000, image: 90000, voice: 50000, video: 600000 },
+  freeTimeout: { text: 45000, voice: 30000 },
   textTries: 2,
   backoff: 1200,
   failThreshold: 2,
@@ -222,102 +208,195 @@ const AIPipeline = {
 
   async ideas(topic, isInThisTown = false) {
     const prompt = isInThisTown
-      ? `Beri 5 premis cerita pendek viral bergaya "In This Town..." (Roblox R6 Story) tentang "${topic}". Tiap ide harus memakai pola "Di Kota Ini, [HAL NORMAL] Dilarang..." disertai satu kalimat plot twist mengejutkan. Balas HANYA array JSON berisi 5 string.`
-      : `Beri 5 judul ide video pendek berbahasa Indonesia tentang "${topic}". Balas HANYA array JSON berisi 5 string.`;
+      ? `Beri 5 premis cerita serial viral bergaya "In This Town..." (Roblox R6 3D Story) tentang "${topic}". Tiap ide memakai pola "Di Kota Ini, [HAL NORMAL] Dilarang..." disertai plot twist mengejutkan yang cocok untuk serial berepisode. Balas HANYA array JSON berisi 5 string.`
+      : `Beri 5 judul ide video cerita/narasi visual 3D berbahasa Indonesia tentang "${topic}". Balas HANYA array JSON berisi 5 string.`;
     const raw = await this.chat(prompt, 'rida');
     const a = this.parse(raw || '');
     if (a) return a.map(String).slice(0, 5);
     if (isInThisTown) {
       return [
-        `Di Kota Ini, TIDUR Dilarang... (Yang tertidur digantikan bayangan)`,
-        `Di Kota Ini, BERSUARA di Malam Hari Dilarang... (Mereka mendengar napasmu)`,
-        `Di Kota Ini, BERCERMIN Dilarang... (Pantulanmu punya rencana sendiri)`,
-        `Di Kota Ini, MENOLEH KE BELAKANG Dilarang... (Langkah kaki itu bukan temanmu)`,
-        `Di Kota Ini, TERSENYUM Dilarang... (Senyum palsu menarik perhatian Watcher)`
+        `Di Kota Ini, TIDUR Dilarang... (Serial Misteri Kota Malam)`,
+        `Di Kota Ini, BERSUARA Setelah Jam 9 Dilarang... (Mereka Mendengar Napasmu)`,
+        `Di Kota Ini, BERCERMIN Dilarang... (Pantulanmu Mengambil Alih Tubuhmu)`,
+        `Di Kota Ini, MENOLEH KE BELAKANG Dilarang... (Langkah Kaki Itu Bukan Temanmu)`,
+        `Di Kota Ini, TERSENYUM Dilarang... (Senyum Palsu Menarik Watcher)`
       ];
     }
     return [
-      `5 fakta mengejutkan tentang ${topic}`,
-      `Kesalahan pemula soal ${topic}`,
-      `Cara mudah mulai ${topic} dalam sehari`,
-      `Mitos vs fakta ${topic}`,
-      `Kisah sukses di balik ${topic}`
+      `Kisah nyata di balik ${topic} yang jarang orang tahu`,
+      `5 kesalahan fatal saat memulai ${topic}`,
+      `Dari nol sampai berhasil di bidang ${topic}`,
+      `Misteri dan fakta mengejutkan seputar ${topic}`,
+      `Rahasia sukses membangun ${topic} dalam 30 hari`
     ];
   },
 
-  async script(idea, topic = '', isInThisTown = false) {
+  async script(idea, topic = '', isInThisTown = false, lenMode = 'short') {
+    const targetCount = lenMode === 'ep3' ? 24 : (lenMode === 'medium' ? 14 : (isInThisTown ? 10 : 6));
+    const epNote = lenMode === 'ep3'
+      ? 'Bagi cerita menjadi 3 babak/episode berkesinambungan (Episode 1: Awal & Masalah, Episode 2: Konflik & Penyelidikan, Episode 3: Plot Twist & Klimaks). Awali kalimat pertama tiap episode dengan penanda singkat seperti "Episode satu...", "Episode dua...", "Episode tiga...".'
+      : (lenMode === 'medium' ? 'Buat cerita panjang berdurasi 60-90 detik dengan alur lengkap dan aksi karakter yang hidup.' : '');
+
     if (isInThisTown) {
-      const q = `Tulis naskah cerita pendek orang pertama ("Aku") bergaya "In This Town..." (Roblox Story) berjudul "${idea}" dalam bahasa Indonesia yang menegangkan dan cepat.
+      const q = `Tulis naskah cerita orang pertama ("Aku") bergaya "In This Town..." (Roblox 3D Story) berjudul "${idea}" dalam bahasa Indonesia yang menegangkan.
+${epNote}
 Aturan wajib:
-- Baris 1 HARUS dimulai dengan "Di kota ini, ..." sebagai Hook.
-- Bagi menjadi 12 frasa pendek (1 kalimat singkat per baris, 5-10 kata per baris) mengikuti alur: Hook -> Aturan kota -> Hidup di bawah aturan -> Seseorang melanggar -> Penemuan mengerikan -> Plot Twist mengejutkan -> CTA Subscribe.
-- Balas HANYA array JSON berisi 12 string.`;
+- Kalimat pertama HARUS dimulai dengan "Di kota ini, ..." sebagai Hook.
+- Bagi menjadi ${targetCount} frasa/adegan pendek (1 kalimat singkat per baris, 6-12 kata per baris).
+- Baris terakhir ajak penonton Subscribe untuk episode berikutnya.
+- Balas HANYA array JSON berisi ${targetCount} string.`;
       const raw = await this.chat(q, 'ayi');
       const a = this.parse(raw || '');
-      return (a || [
+      if (a && a.length) return a.map(String);
+
+      const base = [
         `Di kota ini, tidur adalah hal yang dilarang.`,
-        `Setiap tengah malam, para Watcher berpatroli di jalanan.`,
+        `Setiap tengah malam, para Watcher berpatroli di jalanan kota.`,
         `Kami bertahan hidup dengan kopi pekat setiap jam.`,
         `Sudah tiga tahun aku tidak pernah memejamkan mata.`,
         `Sampai malam ini, adikku Milo ketiduran di sofa.`,
         `Pintu kamar berderit terbuka perlahan dari lorong gelap.`,
         `Sosok abu-abu tinggi dengan mata putih menyala masuk.`,
         `Aku menarik lengannya dan melihat syal biru familiar.`,
-        `Itu Theo, sahabatku yang hilang bulan lalu.`,
+        `Itu Theo, sahabatku yang menghilang bulan lalu.`,
         `Lalu aku sadar sebuah kenyataan yang mengerikan.`,
         `Bukan tidur yang mengubahmu, tapi terus terjaga.`,
-        `Subscribe sekarang, sebelum tanganku berubah abu-abu.`
-      ]).map(String);
+        `Subscribe sekarang untuk Episode 2, sebelum tanganku berubah abu-abu!`
+      ];
+      return base.slice(0, targetCount);
     }
 
-    const raw = await this.chat(
-      `Tulis naskah narasi video pendek ${CFG.scenes} adegan berjudul "${idea}" dalam bahasa Indonesia santai. Tiap adegan 1-2 kalimat pendek. Balas HANYA array JSON berisi ${CFG.scenes} string.`,
-      'ayi'
-    );
+    const q = `Tulis naskah narasi video visual 3D berjudul "${idea}" dalam bahasa Indonesia santai, sinematik, dan penuh aksi (ada adegan karakter berjalan, berbincang, terkejut, atau bekerja).
+${epNote}
+Tiap adegan 1-2 kalimat pendek. Balas HANYA array JSON berisi ${targetCount} string.`;
+    const raw = await this.chat(q, 'ayi');
+    const a = this.parse(raw || '');
+    if (a && a.length) return a.map(String);
+
+    const fb = [
+      `Suatu hari aku berjalan menyusuri kota memikirkan ${topic || idea}.`,
+      `Bersama sahabatku, kami mulai menyusun rencana besar dari awal.`,
+      `Awalnya banyak rintangan yang membuat kami hampir menyerah.`,
+      `Namun setelah menemukan strategi yang tepat, semuanya berubah drastis.`,
+      `Sekarang hasilnya mulai terlihat nyata dan terus berkembang.`,
+      `Subscribe sekarang untuk mengikuti episode perjalanan berikutnya!`
+    ];
+    while (fb.length < targetCount) {
+      fb.splice(fb.length - 1, 0, `Langkah ke-${fb.length}: kami terus bergerak maju menyelesaikan tantangan ${topic || idea}.`);
+    }
+    return fb.slice(0, targetCount);
+  },
+
+  async nextEpisode(prevScenes, topic = '', isInThisTown = false, epNum = 2) {
+    const lastContext = prevScenes.slice(-4).join(' ');
+    const q = `Kamu penulis serial bersambung ${isInThisTown ? '"In This Town..." (Roblox 3D Story)' : 'animasi 3D'}.
+Ringkasan akhir episode sebelumnya: "${lastContext}".
+Tulis EPISODE ${epNum} (lanjutan langsung dari cliffhanger tersebut) dengan konflik baru yang lebih seru dalam bahasa Indonesia.
+Awali baris pertama dengan "Episode ${epNum}: ..." dan akhiri dengan ajakan Subscribe untuk Episode ${epNum + 1}.
+Balas HANYA array JSON berisi 10 string kalimat pendek.`;
+    const raw = await this.chat(q, 'ayi');
     const a = this.parse(raw || '');
     return (a || [
-      `Pernah kepikiran soal ${topic || idea}? Ini yang jarang dibahas.`,
-      `${idea}. Kita mulai dari dasarnya.`,
-      'Banyak orang salah di bagian awal, jadi perhatikan baik-baik.',
-      'Mulai dari langkah kecil dan lakukan konsisten setiap hari.',
-      'Kalau bermanfaat, simpan dan bagikan ke temanmu!'
+      `Episode ${epNum}: Perjalanan kami ternyata baru saja dimulai.`,
+      `Setelah kejadian kemarin, tantangan baru muncul di depan mata.`,
+      `Aku dan rekanku berjalan cepat memeriksa situasi di lapangan.`,
+      `Tiba-tiba sesuatu yang mengejutkan muncul dari balik bayangan.`,
+      `Kami harus mengambil keputusan cepat sebelum terlambat.`,
+      `Subscribe sekarang untuk menyaksikan Episode ${epNum + 1}!`
     ]).map(String);
   },
 
-  /* Rencana Shot otomatis untuk gaya "In This Town..." */
-  async inThisTownPlan(texts, ctx = '') {
-    const SETS = ['malam', 'kamar', 'dapur', 'jalan', 'void'];
-    const ICONS = ['bedX', 'coffee', 'zzz', 'years', 'glow', 'warn', 'door', 'sub', ''];
-    const raw = await this.chat(
-      `Kamu sutradara video pendek "In This Town..." (Roblox R6). Topik: "${ctx}".
-Untuk tiap frasa narasi di bawah, tentukan:
-- set: salah satu dari ${JSON.stringify(SETS)}
-- emo: "kaget", "horror", "sedih", atau "netral"
-- icon: salah satu dari ${JSON.stringify(ICONS)} ("sub" khusus baris terakhir jika ada kata subscribe)
-- watcher: true jika ada ancaman/monster di belakang hero, selain itu false
-- flash: "red", "white", atau "" (untuk momen kejutan/twist)
-- keywords: array maksimal 2 kata penting dari frasa itu beserta warnanya ("#ef4444" merah bahaya, "#facc15" kuning penekanan, "#22c55e" hijau twist).
-Frasa: ${JSON.stringify(texts)}.
-Balas HANYA array JSON berisi ${texts.length} objek.`,
-      'sarmain'
-    );
+  /* ===== SUTRADARA 3D OTOMATIS UNTUK SEMUA GAYA BAWAAN (Membaca Naskah -> Aksi, Karakter, Kamera, Pencahayaan) ===== */
+  async direct3DScenes(texts, ctx = '', isInThisTown = false, epNum = 1) {
+    const SETS = ['malam', 'kamar', 'kafe', 'taman', 'void'];
+    const ACTIONS = ['walk', 'run', 'talk', 'look_back', 'point', 'panic', 'sneak', 'sit'];
+    const CASTS = ['solo', 'duo_friend', 'duo_kid', 'trio', 'chase'];
+    const CAMERAS = ['follow_walk', 'orbit_two', 'low_angle', 'over_shoulder', 'closeup'];
+    const LIGHTS = ['night_horror', 'golden_sunset', 'bright_day', 'neon_cyber', 'dramatic_red'];
+    const ICONS = ['bedX', 'coffee', 'zzz', 'years', 'glow', 'warn', 'door', 'idea', 'fire', 'money', 'sub', ''];
+
+    const q = `Kamu Sutradara Animasi 3D (Three.js R6). Topik: "${ctx}". Mode: ${isInThisTown ? 'Horror Misteri In This Town' : 'Cerita/Edukasi Sinematik 3D'}.
+Untuk SETIAP kalimat naskah di bawah, tentukan koreografi adegan 3D yang cocok dengan isi kalimat:
+- set: pilih dari ${JSON.stringify(SETS)}
+- action: pilih dari ${JSON.stringify(ACTIONS)} ("walk"/"run" jika bergerak/pergi, "talk" jika berdiskusi/menjelaskan, "look_back"/"panic" jika curiga/takut, "point" jika menunjukkan sesuatu, "sit" jika di meja/kamar)
+- cast: pilih dari ${JSON.stringify(CASTS)} ("duo_friend" atau "trio" jika melibatkan teman/pelanggan/tim, "chase" jika dikejar ancaman)
+- emo: "senang", "sedih", "kaget", "marah", "horror", "mikir", atau "netral"
+- camera: pilih bervariasi dari ${JSON.stringify(CAMERAS)}
+- lighting: pilih dari ${JSON.stringify(LIGHTS)} sesuai suasana kalimat
+- watcher: true hanya jika ada monster/ancaman mengintai di belakang, selain itu false
+- icon: pilih dari ${JSON.stringify(ICONS)} ("sub" khusus baris terakhir)
+- flash: "red", "white", atau ""
+- keywords: array maksimal 2 kata penting dari kalimat beserta warna ("#ef4444", "#facc15", "#22c55e").
+Naskah: ${JSON.stringify(texts)}.
+Balas HANYA array JSON berisi ${texts.length} objek.`;
+
+    const raw = await this.chat(q, 'sarmain');
     const a = this.parse(raw || '');
+    let curEp = epNum;
+
     return texts.map((txt, i) => {
+      const mEp = txt.match(/episode\s*(\d+|satu|dua|tiga|empat|lima)/i);
+      if (mEp) {
+        const mapN = { satu: 1, dua: 2, tiga: 3, empat: 4, lima: 5 };
+        curEp = mapN[mEp[1].toLowerCase()] || parseInt(mEp[1], 10) || curEp;
+      }
+
       const o = a && a[i] && typeof a[i] === 'object' ? a[i] : {};
       const isLast = i === texts.length - 1;
+
+      // Heuristik cerdas berbasis kata kunci naskah jika AI cadangan dipakai
+      const low = txt.toLowerCase();
+      const autoAction = /lari|kabur|kejar|cepat/i.test(low) ? 'run'
+        : /jalan|pergi|menyusuri|berangkat|datang/i.test(low) ? 'walk'
+        : /menoleh|belakang|curiga|langkah/i.test(low) ? 'look_back'
+        : /panik|takut|terkejut|astaga|bahaya/i.test(low) ? 'panic'
+        : /lihat|tunjuk|ini dia|perhatikan/i.test(low) ? 'point'
+        : /duduk|kamar|tidur|meja|kopi/i.test(low) ? 'sit'
+        : 'talk';
+
+      const autoCast = /teman|sahabat|rekan|pelanggan|kami|kita|berdua/i.test(low) ? 'duo_friend'
+        : /adik|anak|kecil/i.test(low) ? 'duo_kid'
+        : /kejar|watcher|bayangan|monster/i.test(low) ? 'chase'
+        : (i % 3 === 1 ? 'duo_friend' : 'solo');
+
+      const autoSet = /kamar|tidur|kasur|pintu/i.test(low) ? 'kamar'
+        : /kopi|kafe|barber|toko|meja|kantor/i.test(low) ? 'kafe'
+        : /taman|pagi|siang|matahari|pohon/i.test(low) ? 'taman'
+        : (isInThisTown ? 'malam' : ['taman', 'kafe', 'malam'][i % 3]);
+
+      const autoLight = isInThisTown
+        ? (i % 4 === 3 ? 'dramatic_red' : 'night_horror')
+        : (autoSet === 'taman' ? 'bright_day' : autoSet === 'kafe' ? 'golden_sunset' : 'neon_cyber');
+
+      const autoEmo = /takut|horror|mengerikan|panik|hilang/i.test(low) ? 'horror'
+        : /kaget|ternyata|mengejutkan|tiba-tiba/i.test(low) ? 'kaget'
+        : /sedih|gagal|menyerah|sulit/i.test(low) ? 'sedih'
+        : /berhasil|sukses|senang|hebat|untung|cuan/i.test(low) ? 'senang'
+        : 'netral';
+
       const autoKw = txt.split(/\s+/).filter(w => w.length >= 5).slice(0, 2).map((w, idx) => ({
         word: w,
         color: idx === 0 ? '#ef4444' : '#facc15'
       }));
+
       return {
-        set: SETS.includes(o.set) ? o.set : (i === 0 || i > 5 ? 'malam' : 'kamar'),
-        emo: o.emo || (i > 4 ? 'horror' : 'kaget'),
-        icon: isLast ? 'sub' : (ICONS.includes(o.icon) ? o.icon : (i === 0 ? 'warn' : '')),
-        watcher: typeof o.watcher === 'boolean' ? o.watcher : (i === 0 || i === 6 || i === 7),
-        flash: o.flash === 'red' || o.flash === 'white' ? o.flash : (i === 6 || i === 9 ? 'white' : ''),
+        set: SETS.includes(o.set) ? o.set : autoSet,
+        action: ACTIONS.includes(o.action) ? o.action : autoAction,
+        cast: CASTS.includes(o.cast) ? o.cast : autoCast,
+        emo: o.emo || autoEmo,
+        camera: CAMERAS.includes(o.camera) ? o.camera : CAMERAS[i % CAMERAS.length],
+        lighting: LIGHTS.includes(o.lighting) ? o.lighting : autoLight,
+        watcher: typeof o.watcher === 'boolean' ? o.watcher : (isInThisTown && (i === 0 || i % 3 === 0)),
+        icon: isLast ? 'sub' : (ICONS.includes(o.icon) ? o.icon : (i === 0 && isInThisTown ? 'warn' : '')),
+        flash: o.flash === 'red' || o.flash === 'white' ? o.flash : '',
+        epLabel: (isInThisTown || texts.length >= 12) ? `EPISODE ${curEp}` : '',
         keywords: Array.isArray(o.keywords) && o.keywords.length ? o.keywords : autoKw
       };
     });
+  },
+
+  async inThisTownPlan(texts, ctx = '', epNum = 1) {
+    return this.direct3DScenes(texts, ctx, true, epNum);
   },
 
   async revise(scenes, ins) {
@@ -338,13 +417,23 @@ Balas HANYA array JSON berisi ${texts.length} objek.`,
   },
 
   async storyboard(texts, ctx = '') {
-    const q = `Kamu sutradara video pendek. Topik video: "${ctx}". Untuk TIAP adegan narasi di bawah, tulis satu prompt gambar dalam bahasa Inggris (20-35 kata) yang menggambarkan PERSIS apa yang diceritakan narasi itu: subjek utama, tempat, suasana, sudut kamera. Jaga dunia visual dan tokoh tetap konsisten antar adegan. Tanpa teks, tanpa logo, tanpa watermark. Narasi: ${JSON.stringify(texts)}. Balas HANYA array JSON berisi ${texts.length} string.`;
+    const CAM_ANGLES = [
+      'wide establishing 3D shot, dramatic volumetric lighting',
+      'low-angle dynamic 3D perspective, vibrant rim light',
+      'over-the-shoulder 3D cinematic shot, shallow depth of field',
+      'close-up expressive 3D character focus, glowing atmosphere',
+      'bird-eye isometric 3D diorama view, rich textures',
+      'dutch-angle action 3D shot, energetic color contrast'
+    ];
+    const q = `Kamu sutradara animasi 3D. Topik video: "${ctx}". Untuk TIAP adegan narasi di bawah, tulis satu prompt gambar 3D dalam bahasa Inggris (22-38 kata) yang menggambarkan PERSIS isi narasi dengan latar, pencahayaan, dan sudut kamera 3D yang BERVARIASI antar adegan. Tanpa teks, tanpa watermark. Narasi: ${JSON.stringify(texts)}. Balas HANYA array JSON berisi ${texts.length} string.`;
     let a = null;
     for (let k = 0; k < 2 && !a; k++) {
       a = this.parse(await this.chat(q, 'sarmain') || '');
     }
     return texts.map((s, i) =>
-      a && a[i] ? String(a[i]) : `${ctx}, scene ${i + 1} of ${texts.length}, cinematic composition, dramatic lighting`
+      a && a[i]
+        ? `${String(a[i])}, ${CAM_ANGLES[i % CAM_ANGLES.length]}`
+        : `${ctx}, 3D stylized environment for scene ${i + 1}, ${CAM_ANGLES[i % CAM_ANGLES.length]}`
     );
   },
 
@@ -370,8 +459,8 @@ Balas HANYA array JSON berisi ${texts.length} objek.`,
     });
   },
 
-  async image(prompt, style = 'Kartun 3D') {
-    const full = `${prompt}, ${STYLES[style] || ''}, vertical composition, highly detailed, sharp focus`;
+  async image(prompt, style = 'Gambar AI 3D Stylized (Pollinations/Router)') {
+    const full = `${prompt}, ${STYLES[style] || ''}, vertical 9:16 composition, highly detailed 3D render, sharp focus`;
     const ri = await routed('image', 'ikhsan', R => R.image('ikhsan', full));
     if (ri) return ri;
 
@@ -388,20 +477,20 @@ Balas HANYA array JSON berisi ${texts.length} objek.`,
     return makeFallbackCanvas(prompt, style);
   },
 
-  async clip(prompt, style = 'Kartun 3D', opt = {}) {
-    const full = `${prompt}, ${STYLES[style] || ''}, vertical 9:16 video, smooth cinematic camera movement, natural motion, no on-screen text, no speech`;
+  async clip(prompt, style = 'Gambar AI 3D Stylized (Pollinations/Router)', opt = {}) {
+    const full = `${prompt}, ${STYLES[style] || ''}, vertical 9:16 video, smooth cinematic 3D camera movement, natural motion, no on-screen text, no speech`;
     return await routed('video', 'bima', R => R.video('bima', full, opt));
   },
   hasClip() { return !!(window.AIRouter && typeof AIRouter.label === 'function' && AIRouter.label('bima', 'skill', null)); },
 
-  async veoPrompts(texts, style = 'Kartun 3D') {
+  async veoPrompts(texts, style = 'Gambar AI 3D Stylized (Pollinations/Router)') {
     const raw = await this.chat(
-      `Untuk tiap adegan narasi berikut, tulis satu prompt Inggris untuk membuat klip video vertikal 9:16 berdurasi 8 detik, gaya "${style}", gerakan kamera sinematik, tanpa teks di layar dan tanpa dialog. Narasi: ${JSON.stringify(texts)}. Balas HANYA array JSON string.`,
+      `Untuk tiap adegan narasi berikut, tulis satu prompt Inggris untuk membuat klip video 3D vertikal 9:16 berdurasi 8 detik, gaya "${style}", gerakan kamera sinematik bervariasi, tanpa teks di layar dan tanpa dialog. Narasi: ${JSON.stringify(texts)}. Balas HANYA array JSON string.`,
       'sarmain'
     );
     const a = this.parse(raw || '');
     return texts.map((s, i) =>
-      a && a[i] ? String(a[i]) : `${s} - cinematic vertical 9:16 video, 8 seconds, ${style}, smooth camera movement, no on-screen text, no speech`
+      a && a[i] ? String(a[i]) : `${s} - cinematic 3D vertical 9:16 video, 8 seconds, ${style}, smooth camera movement, no on-screen text, no speech`
     );
   },
 
