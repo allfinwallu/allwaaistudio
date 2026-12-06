@@ -1,4 +1,5 @@
-/* aiPipeline.js v3.5 (tahan banting: timeout, retry + backoff, pemutus sirkuit saat model/endpoint 404, kuota habis atau tidak merespons;
+/* aiPipeline.js v3.6 (+ suara natural per kalimat dengan waktu tiap kata, rantai TTS gratis: AIRouter -> Puter -> Pollinations audio)
+   v3.5 (tahan banting: timeout, retry + backoff, pemutus sirkuit saat model/endpoint 404, kuota habis atau tidak merespons;
    cadangan otomatis AIRouter -> Puter -> Pollinations -> Canvas lokal)
    Ide (Rida) -> Naskah (Ayi) -> Storyboard (Sarmain) -> Gambar (Ikhsan/AIRouter/Pollinations/Canvas) -> Suara (Syifa/Puter.js) */
 const CFG = {
@@ -12,6 +13,7 @@ const CFG = {
 };
 
 const STYLES = {
+  'Animasi 2D hidup (gratis)': 'flat 2D cartoon illustration, thick black outlines, simple geometric shapes, solid flat colors, no text',
   'Kartun flat 2D (Shorts)': 'flat 2D cartoon illustration, thick black outlines, simple geometric shapes, solid flat colors, same cartoon character with round head and dot eyes in every scene, plain teal classroom wall background, minimal details, no text',
   'Kartun 3D': 'cartoon 3d illustration, vibrant colors, expressive characters, no text',
   'Anime': 'anime style illustration, vivid colors, clean linework, no text',
@@ -289,6 +291,7 @@ const AIPipeline = {
 
   /* Rencana adegan kartun canvas (gratis): latar, ekspresi tokoh, dan emoji per adegan. Cadangan otomatis bila AI gagal. */
   async toonPlan(texts, ctx = '') {
+    if (window.AnimDirector) return AnimDirector.plan(texts, ctx);
     const BG = ['kamar', 'kantor', 'jalan', 'malam', 'abstrak'], EM = ['senang', 'sedih', 'kaget', 'marah', 'mikir', 'netral'];
     const raw = await this.chat(
       `Kamu sutradara video kartun pendek. Topik: "${ctx}". Untuk TIAP adegan narasi di bawah, pilih latar (${BG.map(x => '"' + x + '"').join(', ')}), ekspresi tokoh (${EM.map(x => '"' + x + '"').join(', ')}) yang cocok dengan isi narasi, dan SATU emoji yang mewakili inti adegan. Variasikan latar dan ekspresi antar adegan. Narasi: ${JSON.stringify(texts)}. Balas HANYA array JSON berisi ${texts.length} objek {"bg":"","emo":"","prop":""}.`,
@@ -350,31 +353,100 @@ const AIPipeline = {
     );
   },
 
-  async voiceOne(text, who) {
+  /* ===== Suara natural (skill Syifa) =====
+     Naskah dipecah per kalimat -> tiap kalimat disuarakan (AI berbayar milik pengguna dulu, lalu Puter/Pollinations gratis)
+     -> hening berlebih dibuang -> digabung dengan jeda manusiawi -> waktu tiap kata dihitung untuk animasi & subtitle. */
+  VOICES: {
+    allfin: 'ash', rida: 'echo', ayi: 'onyx', sarmain: 'sage', ikhsan: 'alloy', bima: 'ash',
+    nurma: 'nova', syifa: 'shimmer', dewi: 'coral'
+  },
+
+  /* Satu potong kalimat -> AudioBuffer (atau null). Urutan: AIRouter -> Puter (gpt-4o-mini-tts berinstruksi emosi, lalu bawaan) -> Pollinations audio */
+  async ttsRaw(text, who, emo) {
     const ctx = this.audioCtx();
     const fem = window.PRESENTERS && PRESENTERS[who] && PRESENTERS[who].f;
+    const voice = this.VOICES[who] || (fem ? 'nova' : 'onyx');
+    const dec = async ab => await ctx.decodeAudioData(ab);
 
-    // 1) AIRouter
+    // 1) AIRouter (penyedia pengguna)
     const rb = await routed('voice', 'syifa', R => R.voice('syifa', text, !!fem));
     if (rb) return rb;
     if (!freeOK('syifa', 'skill')) return null;
 
-    // 2) Puter (tiap opsi dibatasi waktu; bila semua gagal, diistirahatkan sebentar)
-    if (!window.puter || !puter.ai || typeof puter.ai.txt2speech !== 'function' || Health.isOpen('puter:voice')) return null;
-    for (const o of [{ provider: 'openai', voice: fem ? 'nova' : 'onyx' }, { language: 'id-ID' }, {}]) {
+    // 2) Puter (gratis untuk pengguna): model berinstruksi dulu agar intonasi hidup
+    if (window.puter && puter.ai && typeof puter.ai.txt2speech === 'function' && !Health.isOpen('puter:voice')) {
+      const ins = window.NaturalVoice ? NaturalVoice.instructions(emo) : undefined;
+      const opts = [
+        { provider: 'openai', model: 'gpt-4o-mini-tts', voice, instructions: ins },
+        { provider: 'openai', voice },
+        { language: 'id-ID' }
+      ];
+      for (const o of opts) {
+        try {
+          const au = await withTimeout(puter.ai.txt2speech(text, o), NET.freeTimeout.voice, 'Puter suara');
+          const r = await fetchT(au.src, NET.freeTimeout.voice);
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          const buf = await dec(await r.arrayBuffer());
+          Health.ok('puter:voice');
+          return buf;
+        } catch (e) { console.warn('txt2speech', o, e); }
+      }
+      Health.fail('puter:voice', 'semua opsi suara gagal');
+    }
+
+    // 3) Pollinations audio (gratis, tanpa key)
+    if (!Health.isOpen('poll:voice')) {
       try {
-        const au = await withTimeout(puter.ai.txt2speech(text, o), NET.freeTimeout.voice, 'Puter suara');
-        const r = await fetchT(au.src, NET.freeTimeout.voice);
+        const u = CFG.textUrl + encodeURIComponent(text) + '?model=openai-audio&voice=' + voice;
+        const r = await fetchT(u, NET.freeTimeout.voice * 2);
         if (!r.ok) throw new Error('HTTP ' + r.status);
-        const buf = await ctx.decodeAudioData(await r.arrayBuffer());
-        Health.ok('puter:voice');
+        const ct = r.headers.get('content-type') || '';
+        if (!/audio|octet/i.test(ct)) throw new Error('bukan audio: ' + ct);
+        const buf = await dec(await r.arrayBuffer());
+        Health.ok('poll:voice');
         return buf;
       } catch (e) {
-        console.warn('txt2speech', o, e);
+        console.warn('pollinations audio gagal', e);
+        Health.fail('poll:voice', errMsg(e));
       }
     }
-    Health.fail('puter:voice', 'semua opsi suara gagal');
     return null;
+  },
+
+  /* Satu adegan -> {buf, words:[{w,t0,t1}]} atau null bila semua penyedia gagal.
+     Bila hanya sebagian kalimat berhasil, adegan tetap dipakai (kalimat gagal dilewati). */
+  async voiceScene(text, who, emo = 'netral') {
+    const NV = window.NaturalVoice;
+    const toks = String(text).split(/\s+/).filter(Boolean);
+    if (!toks.length) return null;
+    if (!NV) { const b = await this.ttsRaw(text, who, emo); return b ? { buf: b, words: null } : null; }
+    const spoken = toks.map(NV.speakToken), groups = NV.splitSentences(toks), parts = [];
+    for (const ids of groups) {
+      const sp = ids.map(i => spoken[i]).filter(x => x !== '').join(' ').replace(/\s+([,.!?;:…])/g, '$1');
+      if (!/[\p{L}\p{N}]/u.test(sp)) continue;
+      const b = await this.ttsRaw(sp, who, emo);
+      if (!b) continue;
+      const n = b.numberOfChannels, len = b.length, pcm = new Float32Array(len);
+      for (let c = 0; c < n; c++) { const d = b.getChannelData(c); for (let i = 0; i < len; i++) pcm[i] += d[i] / n; }
+      const segs = NV.analyze(pcm, b.sampleRate);
+      if (!segs.length) continue;
+      parts.push({ pcm, sr: b.sampleRate, segs, ids, lastTok: toks[ids[ids.length - 1]], times: NV.timeWords(ids.map(i => spoken[i]), segs) });
+    }
+    if (!parts.length) return null;
+    const sr = parts[0].sr;
+    const r = NV.stitch(parts, sr);
+    const ctx = this.audioCtx(), buf = ctx.createBuffer(1, r.pcm.length, sr);
+    buf.copyToChannel(r.pcm, 0);
+    const words = toks.map((w, i) => Object.assign({ w }, r.words[i] || null));
+    // kata dari kalimat yang gagal: isi dengan waktu terakhir yang diketahui agar animasi tidak error
+    let last = 0; words.forEach(x => { if (x.t0 == null) { x.t0 = last; x.t1 = last; } else last = x.t1; });
+    return { buf, words, dur: r.duration };
+  },
+
+  /* kompatibel dengan kode lama: hanya AudioBuffer */
+  async voiceOne(text, who, emo) {
+    const r = await this.voiceScene(text, who, emo);
+    return r ? r.buf : null;
   }
 };
 

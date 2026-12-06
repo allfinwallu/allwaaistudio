@@ -23,11 +23,11 @@
     ['allfin', 'Allfin', 'Koordinator & chat', null],
     ['rida', 'Rida', 'Mencari ide konten', null],
     ['ayi', 'Ayi', 'Menulis naskah', null],
-    ['sarmain', 'Sarmain', 'Storyboard & prompt visual', null],
+    ['sarmain', 'Sarmain', 'Sutradara animasi, storyboard & prompt visual', null],
     ['nurma', 'Nurma', 'Revisi naskah', null],
     ['dewi', 'Dewi', 'Admin kuota Veo', null],
     ['ikhsan', 'Ikhsan', 'Gambar latar', 'image'],
-    ['syifa', 'Syifa', 'Suara narasi', 'voice'],
+    ['syifa', 'Syifa', 'Suara narasi natural', 'voice'],
     ['bima', 'Bima', 'Klip video & render', 'video']
   ];
   const SKILL = {};

@@ -36,3 +36,18 @@ Setelah PWA online, buat APK dengan https://www.pwabuilder.com (masukkan URL Ver
   login Google tetap normal di versi PWA/web.
 - Ikon bawaan (huruf "A" oranye) ada di `build/` dan `icons/`; ganti dengan logo Anda, ukuran 512×512.
 - Build pertama belum diuji di komputer saya (tanpa internet untuk `npm install`); jika ada error, kirim pesannya.
+
+## Animasi 2D hidup + suara natural (gratis)
+Pilih gaya **Animasi 2D hidup (gratis)** di menu Gaya. Tidak perlu generator gambar/video berbayar; semuanya digambar di canvas.
+
+- **Sarmain = sutradara animasi** (`animDirector.js`): membaca naskah dan menentukan per adegan latar, ekspresi, gestur, kamera, transisi,
+  lalu *beat* per kata (mis. kata "uang" memunculkan 💰 + bunyi *ding* tepat saat diucapkan; "ternyata" membuat tokoh kaget).
+  Memakai AI teks gratis (Puter / Pollinations) atau penyedia milik pengguna. Bila AI gagal, heuristik kata kunci bahasa Indonesia tetap jalan.
+- **Syifa = suara natural** (`naturalVoice.js` + `AIPipeline.voiceScene`): angka/%/Rp/singkatan dieja lisan, naskah dibaca per kalimat,
+  hening berlebih dibuang, jeda koma/titik/tanya dibuat manusiawi, dan waktu tiap kata dihitung. Rantai gratis:
+  penyedia pengguna -> Puter (`gpt-4o-mini-tts` dengan instruksi emosi, lalu bawaan) -> Pollinations audio.
+- **Bima = render** (`toonEngine.js`, dimuat setelah `videoRenderer.js`): gerak berbasis pegas (overshoot), lengan 2 ruas, bentuk mulut dari suara,
+  kedip & arah pandang acak, anggukan di kata bertekanan, kamera push/pull/pan, transisi slide/zoom/fade/wipe, efek suara sintetis, subtitle karaoke.
+
+Berkas baru: `animDirector.js`, `naturalVoice.js`, `toonEngine.js`. Perubahan kecil: `aiPipeline.js` (`voiceScene`, `ttsRaw`), `index.html`, `sw.js`, `aiRouter.js` (label).
+Catatan: API Puter/Pollinations adalah layanan pihak ketiga; nama model/opsi bisa berubah. Bila suatu opsi gagal, pipeline otomatis lanjut ke cadangan berikutnya.

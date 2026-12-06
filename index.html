@@ -347,9 +347,12 @@ video{width:100%;max-height:58vh;border-radius:14px;background:#090812;border:1p
 <script src="classaiModels.js"></script>
 <script src="aiRouter.js"></script>
 <script src="officeEngine.js"></script>
+<script src="naturalVoice.js"></script>
 <script src="aiPipeline.js"></script>
+<script src="animDirector.js"></script>
 <script src="aiCollab.js"></script>
 <script src="videoRenderer.js"></script>
+<script src="toonEngine.js"></script>
 <script>if("serviceWorker"in navigator&&/^https?:$/.test(location.protocol))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
 <script>
 const $=s=>document.querySelector(s),stat=t=>$('#stat').textContent=t;
@@ -358,8 +361,8 @@ $('#resetCam').onclick=()=>off.resetCamera();
 Object.keys(STYLES).forEach(k=>$('#style').add(new Option(k,k)));
 let topic='',idea='',S=[],busy=0;
 const mk=(t,i=0)=>({text:t,who:['allfin','nurma'][i%2],dT:1,dI:1,dV:1,dC:1}),GEN=k=>PRESENTERS[k].f?1:0;
-const TOON_STYLE='Kartun flat 2D (Shorts)';
-$('#style').onchange=()=>{S.forEach(s=>{s.dI=1;s.dC=1;s.dT=1});if($('#style').value===TOON_STYLE)$('#caps').value='big'};
+const TOON_STYLE='Animasi 2D hidup (gratis)',isToon=v=>v===TOON_STYLE||v==='Kartun flat 2D (Shorts)';
+$('#style').onchange=()=>{S.forEach(s=>{s.dI=1;s.dC=1;s.dT=1});if(isToon($('#style').value))$('#caps').value='sub'};
 $('#go').onclick=async()=>{topic=$('#topic').value.trim();if(!topic)return $('#topic').focus();
  AIPipeline.audioCtx();$('#go').disabled=1;$('#ideas').textContent='';off.work('allfin','Silakan, tim!');off.work('rida','Cari ide…');stat('Rida mencari ide…');
  const a=await AIPipeline.ideas(topic);off.rest('rida');off.rest('allfin');
@@ -371,15 +374,15 @@ $('#cancelS').onclick=()=>{$('#dS').close();off.rest('allfin');stat('Dibatalkan.
 $('#ok').onclick=async()=>{const L=$('#txt').value.split('\n').map(s=>s.trim()).filter(Boolean);if(!L.length)return;
  S=L.map((t,i)=>{const o=S[i];if(o&&o.text===t)return o;const n=mk(t,i);if(o)n.who=o.who;return n});$('#dS').close();off.rest('allfin');await produce()};
 async function produce(){if(busy)return;busy=1;$('#rerender').disabled=1;try{
- const toon=$('#style').value===TOON_STYLE;
+ const toon=isToon($('#style').value);
  const T=S.filter(s=>s.dT);
- if(T.length){off.work('sarmain','Storyboard…');stat(toon?'Sarmain merancang adegan kartun (gratis, digambar langsung)…':'Sarmain menyusun storyboard…');const ctx=[topic,idea].filter(Boolean).join(' - ');
+ if(T.length){off.work('sarmain','Storyboard…');stat(toon?'Sarmain menyutradarai animasi sesuai naskah (gratis, digambar langsung)…':'Sarmain menyusun storyboard…');const ctx=[topic,idea].filter(Boolean).join(' - ');
   if(toon){const p=await AIPipeline.toonPlan(T.map(s=>s.text),ctx);T.forEach((s,i)=>{s.toon=p[i];s.dT=0})}
   else{const p=await AIPipeline.storyboard(T.map(s=>s.text),ctx);T.forEach((s,i)=>{s.prompt=p[i];s.dT=0})}off.rest('sarmain')}
  const I=toon?[]:S.filter(s=>s.dI);let n=0;
  if(I.length){off.work('ikhsan','Gambar');for(const s of I){n++;off.say('ikhsan',`Gambar ${n}/${I.length}`);stat(`Ikhsan membuat gambar latar ${n}/${I.length} (${AIRouter.label('ikhsan','skill','Pollinations')})…`);s.img=await AIPipeline.image(s.prompt,$('#style').value);s.dI=0}off.rest('ikhsan')}
  const V=S.filter(s=>s.dV);n=0;
- if(V.length){off.work('syifa','Rekam suara');for(const s of V){n++;off.say('syifa',`Suara ${n}/${V.length}`);stat(`Syifa membuat suara ${n}/${V.length} (${AIRouter.label('syifa','skill','Puter.js')})…`);s.buf=await AIPipeline.voiceOne(s.text,s.who);s.env=null;s.dV=0}off.rest('syifa')}
+ if(V.length){off.work('syifa','Rekam suara');for(const s of V){n++;off.say('syifa',`Suara ${n}/${V.length}`);stat(`Syifa membuat suara ${n}/${V.length} (${AIRouter.label('syifa','skill','Puter.js')})…`);const vr=await AIPipeline.voiceScene(s.text,s.who,s.toon&&s.toon.emo||'netral');s.buf=vr?vr.buf:null;s.words=vr?vr.words:null;s.env=null;s.zc=null;s.dV=0}off.rest('syifa')}
  /* Klip video AI (Bima, mis. ClassAI kling-2.6): hanya adegan yang berubah; klip manual (Veo) tidak ditimpa; gagal = tetap pakai gambar latar */
  let vfail=0;
  const vm=$('#vidMode').value;
