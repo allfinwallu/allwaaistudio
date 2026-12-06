@@ -2,6 +2,10 @@
 <html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALLZA STUDIO AI</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#f97316">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <style>
 :root{
   --bg:#f4f1ea;
@@ -346,6 +350,7 @@ video{width:100%;max-height:58vh;border-radius:14px;background:#090812;border:1p
 <script src="aiPipeline.js"></script>
 <script src="aiCollab.js"></script>
 <script src="videoRenderer.js"></script>
+<script>if("serviceWorker"in navigator&&/^https?:$/.test(location.protocol))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
 <script>
 const $=s=>document.querySelector(s),stat=t=>$('#stat').textContent=t;
 const off=new OfficeEngine($('#o'));off.start();

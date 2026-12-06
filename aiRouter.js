@@ -144,7 +144,7 @@
     const headers = Object.assign({}, o.headers || {});
     if (bodyStr != null && !headers['content-type'] && !headers['Content-Type']) headers['content-type'] = 'application/json';
 
-    if (cfg.settings.useProxy && /^https?:$/.test(location.protocol)) {
+    if (cfg.settings.useProxy && /^(https?|app):$/.test(location.protocol)) {
       let j = null;
       try {
         const r = await fetch('/api/proxy', {
