@@ -73,8 +73,42 @@
       if (cfg.settings.remember) { localStorage.setItem(STORE, s); sessionStorage.removeItem(STORE); }
       else { sessionStorage.setItem(STORE, s); localStorage.removeItem(STORE); }
     } catch (e) { /* penyimpanan diblokir: tetap jalan di memori */ }
+    cloudPush();
   }
   mergeInto(cfg, readStore());
+
+  /* ---------- sinkron ke Supabase (hanya bila login). API key TIDAK ikut dikirim ---------- */
+  const noKeys = c => {
+    const o = JSON.parse(JSON.stringify(c));
+    CAST.forEach(([id]) => ['text', 'skill'].forEach(sec => (o.roles[id][sec] || []).forEach(s => { s.key = ''; })));
+    delete o.settings.remember; // pilihan "ingat key" khusus perangkat ini
+    return o;
+  };
+  let syncT = null, pulling = false;
+  const cloudPush = () => {
+    if (pulling || !(window.AllwaDB && AllwaDB.ready && AllwaDB.saveAISettings)) return;
+    clearTimeout(syncT);
+    syncT = setTimeout(() => { AllwaDB.saveAISettings(noKeys(cfg)).catch(() => {}); }, 1200);
+  };
+  async function cloudPull() {
+    if (!(window.AllwaDB && AllwaDB.ready && AllwaDB.loadAISettings)) return;
+    let r = null;
+    try { r = await AllwaDB.loadAISettings(); } catch (e) { return; }
+    if (!r) { cloudPush(); return; } // akun belum punya data: unggah pengaturan perangkat ini
+    pulling = true;
+    try {
+      const fresh = defaults();
+      mergeInto(fresh, r);
+      fresh.settings.remember = cfg.settings.remember;
+      // key tetap dari browser ini; dipertahankan hanya bila penyedianya sama
+      CAST.forEach(([id]) => ['text', 'skill'].forEach(sec => fresh.roles[id][sec].forEach((s, i) => {
+        const old = cfg.roles[id][sec][i];
+        s.key = old && old.p === s.p ? old.key : '';
+      })));
+      cfg = fresh; persist();
+      if (typeof built !== 'undefined' && built && dlg) syncUI();
+    } finally { pulling = false; }
+  }
 
   /* ---------- util ---------- */
   const base = s => (s.base || BASES[s.p] || '').replace(/\/+$/, '');
@@ -600,4 +634,9 @@
 
   const btn = document.getElementById('aiSetBtn');
   if (btn) btn.onclick = open;
+
+  if (window.AllwaDB && AllwaDB.ready) {
+    cloudPull();
+    AllwaDB.onAuth(u => { if (u) cloudPull(); });
+  }
 })();

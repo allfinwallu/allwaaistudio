@@ -37,6 +37,20 @@
       const { error } = await sb.from('user_quota').upsert({ user_id: u.id, data: q, updated_at: new Date().toISOString() });
       if (error) console.warn('saveQuota', error.message);
       return !error;
+    },
+    /* ---- pengaturan AI per karakter (TANPA API key; key hanya di browser) ---- */
+    async loadAISettings() {
+      if (!(await user())) return null;
+      const { data, error } = await sb.from('user_ai_settings').select('data').maybeSingle();
+      if (error) { console.warn('loadAISettings', error.message); return null; }
+      return data ? data.data : null;
+    },
+    async saveAISettings(cfg) {
+      const u = await user();
+      if (!u) return false;
+      const { error } = await sb.from('user_ai_settings').upsert({ user_id: u.id, data: cfg, updated_at: new Date().toISOString() });
+      if (error) console.warn('saveAISettings', error.message);
+      return !error;
     }
   };
 })();

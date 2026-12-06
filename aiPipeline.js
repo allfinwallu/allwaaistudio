@@ -12,6 +12,7 @@ const CFG = {
 };
 
 const STYLES = {
+  'Kartun flat 2D (Shorts)': 'flat 2D cartoon illustration, thick black outlines, simple geometric shapes, solid flat colors, same cartoon character with round head and dot eyes in every scene, plain teal classroom wall background, minimal details, no text',
   'Kartun 3D': 'cartoon 3d illustration, vibrant colors, expressive characters, no text',
   'Anime': 'anime style illustration, vivid colors, clean linework, no text',
   'Realistis': 'cinematic realistic photo, dramatic lighting, no text',
@@ -284,6 +285,28 @@ const AIPipeline = {
     return texts.map((s, i) =>
       a && a[i] ? String(a[i]) : `${ctx}, scene ${i + 1} of ${texts.length}, cinematic composition, dramatic lighting`
     );
+  },
+
+  /* Rencana adegan kartun canvas (gratis): latar, ekspresi tokoh, dan emoji per adegan. Cadangan otomatis bila AI gagal. */
+  async toonPlan(texts, ctx = '') {
+    const BG = ['kamar', 'kantor', 'jalan', 'malam', 'abstrak'], EM = ['senang', 'sedih', 'kaget', 'marah', 'mikir', 'netral'];
+    const raw = await this.chat(
+      `Kamu sutradara video kartun pendek. Topik: "${ctx}". Untuk TIAP adegan narasi di bawah, pilih latar (${BG.map(x => '"' + x + '"').join(', ')}), ekspresi tokoh (${EM.map(x => '"' + x + '"').join(', ')}) yang cocok dengan isi narasi, dan SATU emoji yang mewakili inti adegan. Variasikan latar dan ekspresi antar adegan. Narasi: ${JSON.stringify(texts)}. Balas HANYA array JSON berisi ${texts.length} objek {"bg":"","emo":"","prop":""}.`,
+      'sarmain'
+    );
+    const a = this.parse(raw || '');
+    const fb = (s, i) => {
+      const emo = /sedih|gagal|lelah|capek|bingung|tidak ada|nggak ada|belum|cuma/i.test(s) ? 'sedih' : /kaget|ternyata|mengejutkan|\?/.test(s) ? 'kaget' : /marah|kesal/i.test(s) ? 'marah' : /berhasil|sukses|senang|bahagia|tersenyum|!/.test(s) ? 'senang' : 'mikir';
+      return { bg: BG[i % 4], emo, prop: { sedih: '😢', kaget: '😲', marah: '😡', senang: '🎉', mikir: '🤔' }[emo] };
+    };
+    return texts.map((s, i) => {
+      const o = a && a[i] && typeof a[i] === 'object' ? a[i] : {}, f = fb(s, i);
+      return {
+        bg: BG.includes(o.bg) ? o.bg : f.bg,
+        emo: EM.includes(o.emo) ? o.emo : f.emo,
+        prop: typeof o.prop === 'string' && o.prop.trim() && o.prop.trim().length <= 8 ? o.prop.trim() : f.prop
+      };
+    });
   },
 
   async image(prompt, style = 'Kartun 3D') {
