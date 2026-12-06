@@ -1,4 +1,4 @@
-/* officeEngine.js v6.9 - karakter menyebar seimbang antar lantai, area merokok jadi balkon terbuka Lt.2 (asap di luar ruangan), ruko/rumah/gedung menyambung di sekitar kantor */
+/* officeEngine.js v7.1 - Lt.1 lebih sering dikunjungi, kegiatan Lt.2 berbobot (karpet dibatasi) | karakter menyebar antar lantai, balkon merokok Lt.2, kota kecil di sekitar kantor: ruko & rumah menyambung, gedung di seberang jalan, taman + lapangan di belakang, pejalan kaki & lalu lintas hidup */
 (() => {
   const GW = 64, GH = 36;
   const WORLD_W = 32, WORLD_D = 18;
@@ -841,6 +841,19 @@
     return new THREE.CanvasTexture(c);
   }
 
+  function makeCourtTex() {
+    const c = document.createElement('canvas'); c.width = 320; c.height = 200;
+    const g = c.getContext('2d');
+    g.fillStyle = '#2563eb'; g.fillRect(0, 0, 320, 200);
+    g.fillStyle = '#1d4ed8'; g.fillRect(20, 20, 280, 160);
+    g.strokeStyle = '#ffffff'; g.lineWidth = 4;
+    g.strokeRect(20, 20, 280, 160);
+    g.beginPath(); g.moveTo(160, 20); g.lineTo(160, 180); g.stroke();
+    g.beginPath(); g.arc(160, 100, 28, 0, Math.PI * 2); g.stroke();
+    g.strokeRect(20, 60, 44, 80); g.strokeRect(256, 60, 44, 80);
+    return new THREE.CanvasTexture(c);
+  }
+
   function makeSignTex() {
     const c = document.createElement('canvas'); c.width = 768; c.height = 128;
     const g = c.getContext('2d');
@@ -1613,17 +1626,188 @@
         wbox(EX - 0.04, BACK, 26.44, HOUSE_BACK + 0.04, top + 0.3, lam('#475569'), top, false);
       }
 
-      // ---- UTARA: gedung bertingkat 4 lantai menyambung di belakang seluruh blok ----
+      // gedung di belakang kantor DIHAPUS: bagian utara jadi taman & lapangan, gedung pindah ke seberang jalan
+      this._buildTown();
+    }
+
+    // ===== Kota kecil di sekitar kantor: seberang jalan, taman belakang, halte, kendaraan & pejalan kaki =====
+    _buildTown() {
+      const T = window.THREE;
+      const G0 = -0.45;
+      const lam = c => new T.MeshLambertMaterial({ color: c });
+      const facesN = (side, front, roof) => [side, side, roof, side, side, front];   // sisi depan = utara (-z), menghadap jalan & kantor
+      const wbox = (x1, z1, x2, z2, hTop, mats, yBase = G0, outline = true) => {
+        const h = hTop - yBase;
+        const geo = new T.BoxGeometry(x2 - x1, h, z2 - z1);
+        const m = new T.Mesh(geo, mats);
+        m.position.set((x1 + x2) / 2, yBase + h / 2, (z1 + z2) / 2);
+        if (outline) m.add(new T.LineSegments(new T.EdgesGeometry(geo), this._outlineMat));
+        this.scene.add(m);
+        return m;
+      };
+      const flat = (x, z, w, d, col, y = -0.425, h = 0.04) => {
+        const m = new T.Mesh(new T.BoxGeometry(w, h, d), typeof col === 'string' ? lam(col) : col);
+        m.position.set(x, y, z); m.receiveShadow = true; this.scene.add(m); return m;
+      };
+      this._peds = [];
+
+      // ---- Trotoar: sisi kantor (depan halaman) & sisi seberang jalan ----
+      flat(0, 13.45, 84, 1.0, '#d6cdc0');
+      flat(0, 22.15, 84, 1.7, '#d6cdc0');
+      // zebra cross di depan kantor
+      for (let k = -4; k <= 4; k++) flat(k * 0.72, 17.6, 0.42, 6.0, '#f1f5f9', -0.425, 0.02);
+
+      // ---- SEBERANG JALAN: deretan toko, rumah & gedung (menghadap ke kantor) ----
+      const Z1 = 23.0, DEP = 7.0;
+      const ROW = [
+        { k: 'rumah', x1: -30, x2: -24, wall: '#fde8c8', roof: '#c2603a', door: '#6b4423', curtain: '#fca5a5' },
+        { k: 'ruko',  x1: -24, x2: -18, fl: 2, wall: '#fef3c7', accent: '#0ea5e9', sign: ['TOKO ROTI', '#b45309'] },
+        { k: 'ruko',  x1: -18, x2: -12, fl: 3, wall: '#e0e7ff', accent: '#4f46e5', sign: ['BARBERSHOP', '#1d4ed8'] },
+        { k: 'gedung', x1: -9, x2: 9, top: 12.2, sign: ['BANK NUSANTARA', '#1e3a8a'] },
+        { k: 'ruko',  x1: 9,   x2: 15, fl: 1, wall: '#fee2e2', accent: '#dc2626', sign: ['MINIMARKET', '#dc2626'], low: true },
+        { k: 'ruko',  x1: 15,  x2: 21, fl: 2, wall: '#ecfccb', accent: '#65a30d', sign: ['KAFE SENJA', '#4d7c0f'] },
+        { k: 'ruko',  x1: 21,  x2: 27, fl: 3, wall: '#fce7f3', accent: '#db2777', sign: ['KLINIK SEHAT', '#0e7490'] },
+        { k: 'rumah', x1: 27,  x2: 33, wall: '#d9f0e1', roof: '#b45309', door: '#3d7a49', curtain: '#93c5fd' }
+      ];
+      ROW.forEach(b => {
+        const w = b.x2 - b.x1, cx = (b.x1 + b.x2) / 2;
+        if (b.k === 'gedung') {
+          const H = b.top - G0;
+          const tex = makeNbrTex('gedung', w, H);
+          wbox(b.x1, Z1, b.x2, Z1 + DEP, b.top, facesN(lam('#cbd5e1'), new T.MeshLambertMaterial({ map: tex }), lam('#9ca3af')));
+          wbox(b.x1 - 0.04, Z1, b.x2 + 0.04, Z1 + DEP + 0.04, b.top + 0.4, lam('#475569'), b.top, false);
+          const sg = new T.Mesh(new T.BoxGeometry(9, 1.1, 0.2), new T.MeshLambertMaterial({ map: makeShopSignTex(b.sign[0], b.sign[1]) }));
+          sg.position.set(cx, 3.1, Z1 - 0.12); this.scene.add(sg);
+          const door = new T.Mesh(new T.BoxGeometry(3.2, 2.5, 0.2), new T.MeshLambertMaterial({ color: '#bae6fd', transparent: true, opacity: 0.6 }));
+          door.position.set(cx, 0.8, Z1 - 0.1); this.scene.add(door);
+          const tower = new T.Mesh(new T.BoxGeometry(3.2, 2.0, 3.0), lam('#64748b'));
+          tower.position.set(cx + 4, b.top + 0.4 + 1.0, Z1 + 3.5); this.scene.add(tower);
+        } else if (b.k === 'ruko') {
+          const top = b.low ? 4.4 : 3.4 * b.fl, H = top - G0, fl = b.low ? 1 : b.fl;
+          const tex = makeNbrTex('ruko', w, H, { floors: fl, wall: b.wall, accent: b.accent });
+          wbox(b.x1, Z1, b.x2, Z1 + DEP, top, facesN(lam(shadeHex(b.wall, -14)), new T.MeshLambertMaterial({ map: tex }), lam('#b8b2a7')));
+          wbox(b.x1 - 0.04, Z1 - 0.06, b.x2 + 0.04, Z1 + DEP + 0.04, top + 0.34, lam(b.accent), top, false);
+          const sg = new T.Mesh(new T.BoxGeometry(w * 0.8, 0.55, 0.16), new T.MeshLambertMaterial({ map: makeShopSignTex(b.sign[0], b.sign[1]) }));
+          sg.position.set(cx - w * 0.04, G0 + (H / fl) * 0.93 + 0.12, Z1 - 0.1); this.scene.add(sg);
+          if (b.low) {                          // kanopi minimarket
+            const cn = new T.Mesh(new T.BoxGeometry(w, 0.14, 1.2), lam('#ef4444'));
+            cn.position.set(cx, 3.0, Z1 - 0.6); this.scene.add(cn);
+          }
+        } else {
+          const wallH = 3.4;
+          const tex = makeNbrTex('rumah', w, wallH - G0, { wall: b.wall, door: b.door, curtain: b.curtain });
+          wbox(b.x1, Z1, b.x2, Z1 + DEP, wallH, facesN(lam(shadeHex(b.wall, -12)), new T.MeshLambertMaterial({ map: tex }), lam(b.roof)));
+          const rg = new T.ConeGeometry(Math.SQRT2, 2.0, 4); rg.rotateY(Math.PI / 4);
+          const rf = new T.Mesh(rg, lam(b.roof));
+          rf.scale.set(w / 2 + 0.35, 1, DEP / 2 + 0.45);
+          rf.position.set(cx, wallH + 1.0, Z1 + DEP / 2 - 0.1); this.scene.add(rf);
+          const pc = new T.Mesh(new T.BoxGeometry(w - 0.8, 0.12, 1.1), lam('#d6cdc0')); pc.position.set(cx, -0.36, Z1 - 0.55); this.scene.add(pc);
+          [-1, 1].forEach(sd => { const pl = new T.Mesh(new T.BoxGeometry(0.16, 2.7, 0.16), lam('#f8fafc')); pl.position.set(cx + sd * (w / 2 - 0.55), 0.9, Z1 - 1.0); this.scene.add(pl); });
+          const cp = new T.Mesh(new T.BoxGeometry(w - 0.5, 0.16, 1.3), lam(b.roof)); cp.position.set(cx, 2.3, Z1 - 0.6); this.scene.add(cp);
+        }
+      });
+      // pohon & lampu jalan di trotoar seberang
+      [-27, -21, -15, 12, 18, 24].forEach(x => this._tree(x, 21.9, 0.75));
+      [-20, -6, 6, 20].forEach(x => this._lampPost(x, 21.75));
+      // bangku di lorong antara toko dan gedung
+      [-10.5].forEach(x => { this._tree(x, 25, 0.9); flat(x, 23.9, 1.6, 0.5, '#8d5b34', -0.1, 0.1); });
+
+      // ---- Halte bus di sisi kantor ----
       {
-        const top = 15.6, H = top - G0;
-        const tex = makeNbrTex('gedung', 52.8, H);
-        wbox(-26.4, -18.0, 26.4, BACK, top, faces(lam('#cbd5e1'), new T.MeshLambertMaterial({ map: tex }), lam('#9ca3af')));
-        wbox(-26.44, -18.0, 26.44, BACK + 0.04, top + 0.4, lam('#475569'), top, false);
-        // rumah mesin & AC di atap
-        [[-14, -12.5, '#64748b'], [-2, -12.5, '#94a3b8'], [10, -13.5, '#64748b']].forEach(([x, z, col]) => {
-          const box = new T.Mesh(new T.BoxGeometry(4.5, 1.8, 2.8), lam(col));
-          box.position.set(x, top + 0.4 + 0.9, z); this.scene.add(box);
+        const hx = -9.5, hz = 13.35;
+        const roof = new T.Mesh(new T.BoxGeometry(3.4, 0.14, 1.4), lam('#2563eb')); roof.position.set(hx, 2.55, hz); this.scene.add(roof);
+        [-1.5, 1.5].forEach(dx => { const pl = new T.Mesh(new T.BoxGeometry(0.1, 2.5, 0.1), lam('#334155')); pl.position.set(hx + dx, 0.8, hz - 0.5); this.scene.add(pl); });
+        const back = new T.Mesh(new T.BoxGeometry(3.2, 1.6, 0.06), new T.MeshLambertMaterial({ color: '#bae6fd', transparent: true, opacity: 0.4 })); back.position.set(hx, 1.2, hz - 0.62); this.scene.add(back);
+        const bench = new T.Mesh(new T.BoxGeometry(2.4, 0.1, 0.45), lam('#8d5b34')); bench.position.set(hx, 0.35, hz - 0.3); this.scene.add(bench);
+        const hs = new T.Mesh(new T.BoxGeometry(0.9, 0.9, 0.08), new T.MeshLambertMaterial({ map: makeShopSignTex('HALTE', '#1d4ed8') })); hs.position.set(hx + 2.2, 2.1, hz + 0.3); this.scene.add(hs);
+      }
+      // ---- Gerobak jajanan di dekat halaman kantor ----
+      {
+        const cx = 10.8, cz = 13.0;
+        const body = new T.Mesh(new T.BoxGeometry(1.6, 0.8, 0.9), lam('#f59e0b')); body.position.set(cx, 0.45, cz); this.scene.add(body);
+        const top = new T.Mesh(new T.BoxGeometry(1.7, 0.1, 1.0), lam('#fef3c7')); top.position.set(cx, 0.9, cz); this.scene.add(top);
+        const pole = new T.Mesh(new T.CylinderGeometry(0.04, 0.04, 1.6, 6), lam('#475569')); pole.position.set(cx, 1.6, cz); this.scene.add(pole);
+        const umb = new T.Mesh(new T.ConeGeometry(1.2, 0.5, 10), lam('#ef4444')); umb.position.set(cx, 2.45, cz); this.scene.add(umb);
+        [-0.6, 0.6].forEach(dx => { const wh = new T.Mesh(new T.CylinderGeometry(0.28, 0.28, 0.1, 10), lam('#1e293b')); wh.rotation.x = Math.PI / 2; wh.position.set(cx + dx, -0.15, cz + 0.5); this.scene.add(wh); });
+      }
+      // ---- Motor terparkir di depan ruko barat ----
+      [[-23.2, '#ef4444'], [-20.6, '#2563eb'], [-17.4, '#16a34a'], [20.5, '#f59e0b'], [23.6, '#7c3aed']].forEach(([mx, col]) => {
+        const g = new T.Group();
+        const bd = new T.Mesh(new T.BoxGeometry(0.4, 0.4, 1.5), lam(col)); bd.position.y = 0.55; g.add(bd);
+        const st = new T.Mesh(new T.BoxGeometry(0.36, 0.12, 0.6), lam('#1f2937')); st.position.set(0, 0.82, -0.1); g.add(st);
+        const hb = new T.Mesh(new T.BoxGeometry(0.7, 0.08, 0.08), lam('#334155')); hb.position.set(0, 0.95, 0.55); g.add(hb);
+        [-0.6, 0.6].forEach(dz => { const wh = new T.Mesh(new T.CylinderGeometry(0.28, 0.28, 0.12, 10), lam('#111827')); wh.rotation.z = Math.PI / 2; wh.position.set(0, 0.28, dz); g.add(wh); });
+        g.position.set(mx, -0.41, 8.5); this.scene.add(g);
+      });
+
+      // ---- TAMAN KOTA di belakang kantor (bekas lokasi gedung): jalan setapak, kolam, gazebo, taman bunga ----
+      flat(0, -11.5, 2.4, 11.0, '#e5ddd0');                // setapak utara-selatan
+      flat(0, -12.0, 22, 1.8, '#e5ddd0');                   // setapak melintang
+      const pond = new T.Mesh(new T.CylinderGeometry(3.4, 3.4, 0.06, 28), new T.MeshLambertMaterial({ color: '#7dd3fc', transparent: true, opacity: 0.85 }));
+      pond.scale.set(1, 1, 0.7); pond.position.set(-7.0, -0.41, -12.0); this.scene.add(pond);
+      const rim = new T.Mesh(new T.CylinderGeometry(3.7, 3.7, 0.05, 28), lam('#cbd5e1')); rim.scale.set(1, 1, 0.7); rim.position.set(-7.0, -0.43, -12.0); this.scene.add(rim);
+      {                                                     // gazebo
+        const gx = 8.0, gz = -12.0;
+        const fl = new T.Mesh(new T.CylinderGeometry(2.1, 2.1, 0.2, 16), lam('#d6cdc0')); fl.position.set(gx, -0.35, gz); this.scene.add(fl);
+        [[-1.3, -1.3], [1.3, -1.3], [-1.3, 1.3], [1.3, 1.3]].forEach(([dx, dz]) => { const pl = new T.Mesh(new T.BoxGeometry(0.16, 2.4, 0.16), lam('#8d5b34')); pl.position.set(gx + dx, 0.85, gz + dz); this.scene.add(pl); });
+        const rg = new T.ConeGeometry(2.6, 1.3, 4); rg.rotateY(Math.PI / 4);
+        const rf = new T.Mesh(rg, lam('#c2603a')); rf.position.set(gx, 2.7, gz); this.scene.add(rf);
+        const bn = new T.Mesh(new T.BoxGeometry(2.0, 0.1, 0.4), lam('#8d5b34')); bn.position.set(gx, 0.3, gz + 1.2); this.scene.add(bn);
+      }
+      [[-3.5, -9.2], [3.5, -9.2], [-3.5, -14.8], [3.5, -14.8]].forEach(([bx, bz]) => {   // bangku taman
+        const sb = new T.Mesh(new T.BoxGeometry(1.5, 0.1, 0.45), lam('#8d5b34')); sb.position.set(bx, 0.3, bz); this.scene.add(sb);
+        const sk = new T.Mesh(new T.BoxGeometry(1.5, 0.4, 0.06), lam('#6b4423')); sk.position.set(bx, 0.55, bz - 0.2); this.scene.add(sk);
+      });
+      [[-5, -16.2, '#f472b6'], [-2, -16.4, '#fbbf24'], [3, -16.3, '#f472b6'], [6, -16.0, '#fb7185'], [11.5, -9.0, '#fbbf24'], [13, -15.5, '#c084fc']].forEach(([fx, fz, col]) => {
+        const bed = new T.Mesh(new T.BoxGeometry(2.0, 0.25, 0.9), lam('#6b4423')); bed.position.set(fx, -0.3, fz); this.scene.add(bed);
+        for (let k = 0; k < 6; k++) { const fw = new T.Mesh(new T.BoxGeometry(0.2, 0.2, 0.2), lam(k % 2 ? col : '#4ade80')); fw.position.set(fx - 0.8 + k * 0.32, -0.08, fz + ((k % 3) - 1) * 0.2); this.scene.add(fw); }
+      });
+      [[-12.5, -9.5], [-12.0, -16.0], [12.0, -11.5], [14.0, -17.0], [-2.0, -17.5], [5.0, -17.2], [-17.0, -8.0], [24, -9.5], [-27.5, -9.0]].forEach(([tx, tz]) => this._tree(tx, tz, 1.0));
+      [[-13.5, -12.0], [13.5, -12.0], [0, -18.2]].forEach(([lx, lz]) => this._lampPost(lx, lz));
+      // lapangan basket/futsal di barat laut
+      {
+        const cx = -21.0, cz = -12.5;
+        const ct = new T.Mesh(new T.PlaneGeometry(11, 7), new T.MeshLambertMaterial({ map: makeCourtTex() }));
+        ct.rotation.x = -Math.PI / 2; ct.position.set(cx, -0.42, cz); ct.receiveShadow = true; this.scene.add(ct);
+        [-1, 1].forEach(sd => {
+          const pole = new T.Mesh(new T.CylinderGeometry(0.06, 0.06, 2.8, 6), lam('#475569')); pole.position.set(cx + sd * 5.0, 0.95, cz); this.scene.add(pole);
+          const bd = new T.Mesh(new T.BoxGeometry(0.08, 0.9, 1.4), lam('#f8fafc')); bd.position.set(cx + sd * 4.85, 2.3, cz); this.scene.add(bd);
+          const rg2 = new T.Mesh(new T.TorusGeometry(0.28, 0.03, 6, 14), lam('#f97316')); rg2.rotation.x = Math.PI / 2; rg2.position.set(cx + sd * 4.5, 2.0, cz); this.scene.add(rg2);
         });
+      }
+
+      // ---- Pejalan kaki (berjalan bolak-balik di trotoar) ----
+      const SHIRT = ['#ef4444', '#3b82f6', '#f59e0b', '#10b981', '#8b5cf6', '#ec4899', '#14b8a6'];
+      const SKIN = ['#f1c9a5', '#d9a77c', '#b98056'];
+      [[13.45, -36, 36, 0.032], [13.45, -30, 30, 0.04], [13.45, -34, 34, 0.026], [22.15, -34, 34, 0.034], [22.15, -28, 28, 0.028], [22.15, -36, 36, 0.042],
+       [7.9, -26, -14.8, 0.022], [8.85, 16.2, 26, 0.025], [-8.0, -17, 17, 0.02]].forEach(([z, mn, mx, sp], i) => {
+        const g = new T.Group();
+        const pants = lam(i % 2 ? '#1e293b' : '#334155');
+        const mkLimb = (w, h, col, px, py) => { const piv = new T.Group(); piv.position.set(px, py, 0); const m = new T.Mesh(new T.BoxGeometry(w, h, w), col); m.position.y = -h / 2; piv.add(m); g.add(piv); return piv; };
+        const legL = mkLimb(0.15, 0.62, pants, -0.1, 0.66), legR = mkLimb(0.15, 0.62, pants, 0.1, 0.66);
+        const shirt = lam(SHIRT[i % SHIRT.length]);
+        const body = new T.Mesh(new T.BoxGeometry(0.42, 0.56, 0.24), shirt); body.position.y = 0.96; g.add(body);
+        const armL = mkLimb(0.12, 0.5, shirt, -0.27, 1.2), armR = mkLimb(0.12, 0.5, shirt, 0.27, 1.2);
+        const head = new T.Mesh(new T.BoxGeometry(0.3, 0.3, 0.3), lam(SKIN[i % SKIN.length])); head.position.y = 1.43; g.add(head);
+        const hair = new T.Mesh(new T.BoxGeometry(0.32, 0.12, 0.32), lam('#1f1a2e')); hair.position.y = 1.62; g.add(hair);
+        const dir = i % 2 ? -1 : 1;
+        g.position.set(mn + (mx - mn) * ((i * 0.37) % 1), -0.43, z);
+        g.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+        this.scene.add(g);
+        this._peds.push({ g, legL, legR, armL, armR, dir, min: mn, max: mx, speed: sp, t: i * 17, ph: i });
+      });
+
+      // ---- Lalu lintas lebih ramai: mobil tambahan + bus kota ----
+      [['#f59e0b', 16.2, 0.085, 6], ['#10b981', 16.2, 0.085, -30], ['#8b5cf6', 19.0, -0.072, -8], ['#0ea5e9', 19.0, -0.072, 34]].forEach(([col, z, sp, x]) => this._spawnCar(col, z, sp, x));
+      {
+        const g = new T.Group();
+        const bd = new T.Mesh(new T.BoxGeometry(6.2, 1.6, 1.7), lam('#facc15')); bd.position.y = 1.0; g.add(bd);
+        const wn = new T.Mesh(new T.BoxGeometry(5.6, 0.6, 1.74), lam('#bae6fd')); wn.position.y = 1.35; g.add(wn);
+        const st = new T.Mesh(new T.BoxGeometry(6.2, 0.2, 1.72), lam('#dc2626')); st.position.y = 0.4; g.add(st);
+        [[-2.0, -0.85], [2.0, -0.85], [-2.0, 0.85], [2.0, 0.85]].forEach(([wx, wz]) => { const wh = new T.Mesh(new T.CylinderGeometry(0.32, 0.32, 0.2, 10), lam('#1e293b')); wh.rotation.x = Math.PI / 2; wh.position.set(wx, 0.3, wz); g.add(wh); });
+        g.position.set(18, -0.44, 19.0);
+        this.scene.add(g);
+        this._cars.push({ g, speed: -0.072 });
       }
     }
 
@@ -2512,7 +2696,7 @@
       return F2_CAFE_SPOTS[idx];
     }
 
-    // Pilih lantai tujuan berikutnya supaya karakter menyebar: lantai yang lebih lengang lebih diutamakan
+    // Pilih lantai tujuan berikutnya: condong ke Lt.1 (sekitar 2/3 waktu) dan Lt.2 dibatasi maksimal 4 orang
     _pickIdleFloor(a, chars) {
       let n1 = 0, n2 = 0;
       chars.forEach(c => {
@@ -2521,7 +2705,8 @@
         const f = (end && end.floor) || c.floor || 1;
         if (f === 2) n2++; else n1++;
       });
-      const w1 = 1.15 / (1 + n1), w2 = 1 / (1 + n2);
+      if (n2 >= 4) return 1;
+      const w1 = 2.3 / (1 + n1), w2 = 1 / (1 + n2);
       return Math.random() < w1 / (w1 + w2) ? 1 : 2;
     }
 
@@ -2546,42 +2731,51 @@
       a.wait = 280 + Math.random() * 420;
     }
 
-    // Kegiatan santai di Lantai 2: PS/PC, merokok (khusus perokok, di balkon), rebahan, atau duduk di kafe
+    // Kegiatan santai di Lantai 2: dipilih berbobot dari kegiatan yang masih punya tempat kosong
+    // (PS/PC, merokok di balkon [khusus perokok], rebahan di karpet [maks 2 orang], duduk di kafe)
     _idleF2(a, chars) {
       a.gamingRig = null; a.pendingRig = null; a.lounging = 0; a.smoking = 0;
-      const r = Math.random();
-      if (r < 0.28) {
-        const busyRigs = new Set(chars.map(c => c.gamingRig || (c.pendingRig && c.pendingRig.rig)).filter(Boolean));
-        const freeRigs = F2_GAMING_SPOTS.filter(g => !busyRigs.has(g.rig));
-        if (freeRigs.length) {
-          const pickG = freeRigs[(Math.random() * freeRigs.length) | 0];
-          a.pendingRig = pickG; a.gamingRig = pickG.rig;
-          a.path = this._planMove(a, pickG.x, pickG.y, 2);
-          a.wait = 450 + Math.random() * 450;
-          return;
-        }
-      }
-      if (SMOKERS.has(a.id) && r < 0.60) {
-        // pilih sisi balkon yang belum ditempati perokok lain
-        const used = chars.filter(c => c !== a && c.smoking).map(c => (c.path.length ? c.path[c.path.length - 1] : c));
+      const dest = c => (c.path.length ? c.path[c.path.length - 1] : c);
+      const opts = [];
+
+      const busyRigs = new Set(chars.map(c => c.gamingRig || (c.pendingRig && c.pendingRig.rig)).filter(Boolean));
+      const freeRigs = F2_GAMING_SPOTS.filter(g => !busyRigs.has(g.rig));
+      if (freeRigs.length) opts.push({ w: 3, run: () => {
+        const pickG = freeRigs[(Math.random() * freeRigs.length) | 0];
+        a.pendingRig = pickG; a.gamingRig = pickG.rig;
+        a.path = this._planMove(a, pickG.x, pickG.y, 2);
+        a.wait = 450 + Math.random() * 450;
+      } });
+
+      if (SMOKERS.has(a.id)) {
+        const used = chars.filter(c => c !== a && c.smoking).map(dest);
         const freeS = F2_SMOKE_SPOTS.filter(sp => !used.some(u => Math.hypot(u.x - sp.x, u.y - sp.y) < 0.04));
-        const pool = freeS.length ? freeS : F2_SMOKE_SPOTS;
-        const sSpot = pool[(Math.random() * pool.length) | 0];
-        a.smoking = 1;
-        a.path = this._planMove(a, sSpot.x, sSpot.y, 2);
-        a.wait = 420 + Math.random() * 420;
-        return;
+        if (freeS.length) opts.push({ w: 2.5, run: () => {
+          const sSpot = freeS[(Math.random() * freeS.length) | 0];
+          a.smoking = 1;
+          a.path = this._planMove(a, sSpot.x, sSpot.y, 2);
+          a.wait = 380 + Math.random() * 380;
+        } });
       }
-      if (r < 0.75) {
-        const rSpot = F2_REBAHAN_SPOTS[(Math.random() * F2_REBAHAN_SPOTS.length) | 0];
+
+      const usedR = chars.filter(c => c !== a && c.lounging).map(dest);
+      const freeR = F2_REBAHAN_SPOTS.filter(rp => !usedR.some(u => Math.hypot(u.x - rp.x, u.y - rp.y) < 0.05));
+      if (freeR.length) opts.push({ w: 0.8, run: () => {
+        const rSpot = freeR[(Math.random() * freeR.length) | 0];
         a.lounging = 1;
         a.path = this._planMove(a, rSpot.x, rSpot.y, 2);
-        a.wait = 420 + Math.random() * 420;
-        return;
-      }
-      const cSpot = this._pickSeat(a, chars);
-      a.path = this._planMove(a, cSpot.x, cSpot.y, 2);
-      a.wait = 300 + Math.random() * 400;
+        a.wait = 300 + Math.random() * 300;
+      } });
+
+      opts.push({ w: 3.5, run: () => {
+        const cSpot = this._pickSeat(a, chars);
+        a.path = this._planMove(a, cSpot.x, cSpot.y, 2);
+        a.wait = 300 + Math.random() * 400;
+      } });
+
+      let r = Math.random() * opts.reduce((t, o) => t + o.w, 0);
+      for (const o of opts) { if ((r -= o.w) < 0) { o.run(); return; } }
+      opts[opts.length - 1].run();
     }
 
     _planMove(a, tx, ty, targetFloor = 1) {
@@ -2847,6 +3041,19 @@
         if (c.g.position.x > 46) c.g.position.x = -46;
         if (c.g.position.x < -46) c.g.position.x = 46;
       });
+      if (this._peds) {
+        this._peds.forEach(pd => {
+          pd.t += 1;
+          const pos = pd.g.position;
+          pos.x += pd.dir * pd.speed;
+          if (pos.x > pd.max) { pd.dir = -1; pd.g.rotation.y = -Math.PI / 2; }
+          else if (pos.x < pd.min) { pd.dir = 1; pd.g.rotation.y = Math.PI / 2; }
+          const sw = Math.sin(pd.t * 0.2 + pd.ph);
+          pd.legL.rotation.x = sw * 0.7; pd.legR.rotation.x = -sw * 0.7;
+          pd.armL.rotation.x = -sw * 0.5; pd.armR.rotation.x = sw * 0.5;
+          pos.y = -0.43 + Math.abs(sw) * 0.04;
+        });
+      }
 
       if (this._waterTex) this._waterTex.offset.y = (t * 0.00018) % 1;
       if (this._buoy) this._buoy.position.y = 0.18 + Math.sin(t * 0.003) * 0.04;
