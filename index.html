@@ -289,11 +289,12 @@ video{width:100%;max-height:58vh;border-radius:14px;background:#090812;border:1p
 <div class="card">
  <span class="sec-label">Panel Produksi Konten</span>
  <div class="ctrl-top"><input id="topic" placeholder="Topik video, contoh: usaha barbershop"><button id="go">Mulai kerja</button></div>
- <div class="opt"><label>Gaya <select id="style"></select></label><label>Musik <select id="mood"><option value="santai">Santai</option><option value="semangat">Semangat</option><option value="tenang">Tenang</option><option value="tanpa">Tanpa musik</option></select></label><label>Teks <select id="caps"><option value="sub">Subtitle biasa</option><option value="big">Besar per kata (Shorts)</option></select></label><label>Klip video AI <select id="vidMode"><option value="0">Mati (hemat kredit)</option><option value="1">Adegan 1 saja</option><option value="all">Semua adegan</option></select></label></div>
+ <div class="opt"><label>Gaya <select id="style"></select></label><label>Musik <select id="mood"><option value="santai">Santai</option><option value="semangat">Semangat</option><option value="tenang">Tenang</option><option value="tanpa">Tanpa musik</option></select></label><label>Teks <select id="caps"><option value="sub">Subtitle biasa</option><option value="big">Besar per kata (Shorts)</option><option value="none">Tanpa teks</option></select></label><label>Klip video AI <select id="vidMode"><option value="0">Mati (hemat kredit)</option><option value="1">Adegan 1 saja</option><option value="all">Semua adegan</option></select></label></div>
  <div class="allfin-bar">
   <button type="button" class="s" id="wakeBtn">⏰ Allfin Bangunkan Tim</button>
   <button type="button" class="s" id="aiSetBtn">⚙️ Pengaturan AI</button>
   <button type="button" class="s" id="libBtn">📁 Video Tersimpan</button>
+  <button type="button" class="s" id="bridgeBtn">🔗 Studio Sambung</button>
   <span style="font-size:12px;color:var(--mut)" id="wakeStat"></span>
  </div>
  <div id="qline"></div>
@@ -328,7 +329,7 @@ video{width:100%;max-height:58vh;border-radius:14px;background:#090812;border:1p
 </main>
 
 <dialog id="dS"><h2>✍️ Cek naskah (Allfin)</h2><p style="margin:0 0 8px;font-size:13px;color:var(--mut)">Satu baris = satu adegan. Boleh diedit.</p>
-<textarea id="txt"></textarea><button id="ok">Setujui &amp; produksi</button><button class="s" id="cancelS">Batal</button></dialog>
+<textarea id="txt"></textarea><button id="ok">Setujui &amp; produksi</button><button class="s" id="toBridge" title="Salin narasi ke ElevenLabs, buat klip di generator video, lalu unggah hasilnya">🔗 Suara &amp; video lewat link</button><button class="s" id="cancelS">Batal</button></dialog>
 
 <dialog id="dV"><h2>🎬 Cek video (Allfin)</h2><video id="v" controls playsinline></video>
 <a class="btn" id="dl" download>⬇️ Unduh video</a><button class="s" id="veoBtn">🎥 Klip Veo (Gemini)</button><button class="s" id="closeV">Tutup</button>
@@ -427,7 +428,7 @@ $('#rvAll').onclick=async()=>{const q=prompt('Instruksi revisi untuk seluruh nas
 /* ===== Video Tersimpan (riwayat generate) ===== */
 const fmtB=b=>b>=1048576?(b/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(b/1024))+' KB';
 async function saveToLib(blob,ext){try{
- const dur=S.reduce((a,s)=>a+(s.buf?s.buf.duration+.7:4),0);
+ const dur=S.reduce((a,s)=>a+sceneDur(s),0);
  await VideoLibrary.save(blob,{title:idea||topic||'Video',ext,dur,style:$('#style').value,topic,scenes:S.map(s=>({text:s.text,who:s.who,toon:s.toon||null}))});
 }catch(e){console.warn('simpan video gagal',e);stat('Video jadi, tetapi gagal disimpan ke riwayat: '+e.message)}}
 let libUrl=null;const libRev=()=>{if(libUrl){URL.revokeObjectURL(libUrl);libUrl=null}};
@@ -566,4 +567,7 @@ $('#chatForm').onsubmit = async (ev) => {
   $('#chatSend').disabled = 0;
 };
 
-</script></body></html>
+/* ===== Hook untuk bridge.js (Studio Sambung) ===== */
+window.AllwaApp={get S(){return S},set S(v){S=v},get topic(){return topic},set topic(v){topic=v},get idea(){return idea},set idea(v){idea=v},get busy(){return busy},mk,produce,openScript,isToon,TOON_STYLE,off};
+</script>
+<script src="bridge.js"></script></body></html>

@@ -59,7 +59,7 @@
   /* dipanggil sekali sebelum menggambar urutan adegan (render() & uji frame) */
   P.begin = function (scenes, opt) {
     this.opt = opt || this.opt || {}; this.scenes = scenes; this.runId = (this.runId || 0) + 1; this._lt = null; this._cur = -1;
-    this.durs = scenes.map(s => (s.buf ? s.buf.duration + .7 : 4));
+    this.durs = scenes.map(s => window.sceneDur(s));
     if (!this.snap) { this.snap = document.createElement('canvas'); this.snap.width = this.w; this.snap.height = this.h; }
     this.snapOK = false;
   };
@@ -333,6 +333,7 @@
 
   /* ---------- subtitle karaoke ---------- */
   P.caption = function (g, s, A, el, p) {
+    if (this.opt && this.opt.caps === 'none') return;
     const { w, h } = this, toks = (s.text || '').split(/\s+/).filter(Boolean); if (!toks.length) return;
     const wi = Math.max(0, A.wi < 0 ? 0 : A.wi), big = this.opt && this.opt.caps === 'big';
     // potong menjadi potongan kalimat
@@ -444,7 +445,7 @@
           if (i !== cur) {
             if (cur >= 0 && scenes[cur].clip) scenes[cur].clip.pause();
             if (cur >= 0) { sn.clearRect(0, 0, w, h); sn.drawImage(cv, 0, 0); this.snapOK = true; }
-            cur = i; const c = scenes[i].clip; if (c) { c.currentTime = 0; c.play().catch(() => { }); }
+            cur = i; const c = scenes[i].clip; if (c) { c.currentTime = scenes[i].clipStart || 0; c.play().catch(() => { }); }
           }
           this.draw(g, scenes[i], i, scenes.length, (e - a) / durs[i], e - a, e);
         }

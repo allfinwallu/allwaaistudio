@@ -57,3 +57,28 @@ Tombol **📁 Video Tersimpan** (di bawah panel produksi) membuka daftar semua v
 (`videoLibrary.js`, IndexedDB di perangkat ini, tidak dikirim ke server). Per video: putar, unduh, ganti nama, **pakai naskah lagi** (naskah, pembawa, dan
 rencana animasi dimuat ulang untuk dirender ulang), dan hapus. Ada juga "Hapus semua" dan info pemakaian penyimpanan.
 Catatan: data terikat pada browser/aplikasi yang sama; membersihkan data situs akan menghapus riwayat, jadi unduh video penting.
+
+## 🔗 Studio Sambung (hubungkan ke AI di web, lalu gabungkan di app)
+Tombol **🔗 Studio Sambung** (panel produksi) membuka alur 5 langkah. Setiap langkah punya menu pilihan tujuan (Gemini, ChatGPT, Claude, Copilot,
+ElevenLabs, Google AI Studio, Gemini/Veo, Google Flow, Kling, Hailuo, Runway, Pika). Tombol **✏️** di samping menu untuk mengubah link atau menambah tujuan sendiri
+(harus `https://`). Pilihan tersimpan di perangkat.
+
+1. **Ide** – prompt disalin ke clipboard dan web AI dibuka. Tempel balasannya; app membaca daftar ide (JSON, bernomor, atau bullet).
+2. **Naskah** – sama; balasan dipecah jadi adegan (label "Adegan 1:", bullet, catatan `[Visual: …]` dibuang otomatis).
+3. **Suara** – narasi disalin lalu ElevenLabs dibuka. Unggah **satu file audio** (otomatis dipotong per adegan memakai jeda ucapan + perkiraan durasi
+   naskah, dengan tombol ◀ ▶ untuk menggeser batas) atau **satu file per adegan**. Waktu tiap kata dihitung ulang untuk subtitle karaoke & gerak mulut.
+4. **Video** – prompt visual per adegan (cepat, atau ditulis AI bawaan) disalin lalu generator video dibuka. Unggah klip (atau gambar) ke adegan yang sama,
+   atur "mulai di detik", urutkan (↑ ↓), hapus, atau tambah adegan.
+5. **Gabung** – pilih tampilan bersih (klip + subtitle saja) atau dengan tokoh kartun, isi adegan yang belum punya klip (gambar AI / animasi 2D gratis),
+   musik bawaan atau **musik sendiri**, subtitle (termasuk "Tanpa teks"), lalu render. Hasilnya masuk ke **Video Tersimpan** seperti biasa.
+
+Catatan:
+- **Tidak ada API/otomasi ke situs lain.** App menyalin prompt dan membuka tab/jendela; menempel dan mengunduh hasilnya dilakukan manual. Hanya ChatGPT dan Claude
+  yang bisa langsung terisi lewat `?q=`; Gemini dan lainnya tinggal tempel (Ctrl+V / tahan lalu Tempel). Situs-situs itu tidak bisa ditanam (iframe) di dalam app.
+- Adegan yang belum diunggah suaranya tetap disuarakan AI bawaan; yang belum punya klip tetap dibuat gambar AI / animasi 2D. Jadi Studio Sambung boleh dipakai sebagian.
+- **Proyek tersimpan otomatis** (IndexedDB: naskah, audio, klip, gambar, musik) supaya aman bila Android menutup app saat Anda berpindah ke aplikasi lain.
+  Buka lagi Studio Sambung → **Lanjutkan**. Data terhapus bila data situs dibersihkan.
+- Tombol "Tempel dari clipboard" butuh izin baca clipboard dari browser; bila ditolak, tempel manual ke kotaknya.
+- APK dari PWABuilder/Bubblewrap (TWA) memuat situs Vercel Anda, jadi cukup **deploy ulang** agar fitur ini muncul di APK. `sw.js` naik ke `allwa-v2` agar cache lama diganti.
+- Berkas baru: `bridge.js`. Perubahan kecil: `index.html` (tombol, hook `AllwaApp`, opsi "Tanpa teks"), `videoRenderer.js` & `toonEngine.js`
+  (durasi adegan tanpa suara = durasi klip, "mulai di detik", mode bersih, tanpa teks), `sw.js`, `electron/main.js` (izin baca clipboard).

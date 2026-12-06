@@ -14,6 +14,8 @@ const PRESENTERS={
  bima:{n:'Bima',col:'#ef4444',hair:'#222',acc:'cap'}};
 const MOODS={santai:{bpm:84,sc:[0,2,4,7,9],root:220},semangat:{bpm:122,sc:[0,2,4,7,9],root:261.6},tenang:{bpm:64,sc:[0,3,5,7,10],root:196},tanpa:null};
 const SK='#f2c9a0';
+/* durasi satu adegan: narasi + 0,7 dtk; tanpa narasi pakai durasi klip (maks 15 dtk) atau 4 dtk */
+window.sceneDur=s=>s.buf?s.buf.duration+.7:(s.clip&&isFinite(s.clip.duration)&&s.clip.duration>=1?Math.min(s.clip.duration,15):4);
 const TOON={kamar:{wall:'#5aa896',wall2:'#4f9a88',floor:'#b9855a',desk:'#9c6b43'},kantor:{wall:'#7aa2d6',wall2:'#6c93c6',floor:'#c9b79c',desk:'#8a6a4a'},jalan:{wall:'#8fd0f0',wall2:'#7bc0e4',floor:'#6b7280',desk:'#4b5563'},malam:{wall:'#1e2a4a',wall2:'#17213d',floor:'#2f3b5c',desk:'#3d4a70'},abstrak:{wall:'#ff9a5a',wall2:'#f2854a',floor:'#7c3aed',desk:'#5b21b6'}};
 class VideoRenderer{
  constructor(w=720,h=1280){this.w=w;this.h=h}
@@ -56,14 +58,14 @@ class VideoRenderer{
   const cl=s.clip&&s.clip.readyState>=2?s.clip:null,src=cl||s.img;
   if(src){const sw=cl?cl.videoWidth:src.width,sh=cl?cl.videoHeight:src.height,z=cl?1.02:1.18+.1*p,r=Math.max(w/sw,h/sh)*z,iw=sw*r,ih=sh*r,dx=cl?0:(p-.5)*w*.1*-side;g.drawImage(src,(w-iw)/2+dx,(h-ih)/2,iw,ih)}
   else{const gr=g.createLinearGradient(0,0,w,h);gr.addColorStop(0,['#ff7a3d','#6a5acd','#0ea5e9','#ec4899','#16a34a'][i%5]);gr.addColorStop(1,'#222');g.fillStyle=gr;g.fillRect(0,0,w,h)}
-  for(let k=0;k<6;k++){const sp=.3+(k%4)*.25,x=(k*97+t*18*sp+i*41)%(w+60)-30,y=h-((k*151+t*30*sp)%(h+60))+30;g.fillStyle=`rgba(255,255,255,${.05+.04*(k%3)})`;g.beginPath();g.arc(x,y,(6+(k%4)*7)*w/540,0,7);g.fill()}
-  for(let k=0;k<7;k++)this.sparkle(g,(k*131+i*57)%w,(k*89+i*113)%(h*.5)+40,(5+(k%3)*3)*w/540,.45+.45*Math.sin(t*3+k*2));
+  for(let k=0;k<(s.clean?0:6);k++){const sp=.3+(k%4)*.25,x=(k*97+t*18*sp+i*41)%(w+60)-30,y=h-((k*151+t*30*sp)%(h+60))+30;g.fillStyle=`rgba(255,255,255,${.05+.04*(k%3)})`;g.beginPath();g.arc(x,y,(6+(k%4)*7)*w/540,0,7);g.fill()}
+  for(let k=0;k<(s.clean?0:7);k++)this.sparkle(g,(k*131+i*57)%w,(k*89+i*113)%(h*.5)+40,(5+(k%3)*3)*w/540,.45+.45*Math.sin(t*3+k*2));
   const bg=g.createLinearGradient(0,h*.6,0,h);bg.addColorStop(0,'rgba(0,0,0,0)');bg.addColorStop(1,'rgba(0,0,0,.7)');g.fillStyle=bg;g.fillRect(0,h*.6,w,h*.4);
-  this.presenter(g,P,side>0?w*.23:w*.77,h*.57,w*.105,t,mo,el,side);
+  if(!s.clean)this.presenter(g,P,side>0?w*.23:w*.77,h*.57,w*.105,t,mo,el,side);
   }
   if(this.opt&&this.opt.caps==='big'){const ws=s.text.split(/\s+/).filter(Boolean),k=Math.min(Math.max(0,ws.length-1),Math.floor(Math.min(.999,p*1.05)*ws.length/2)*2),ch=ws.slice(k,k+2).join(' ').toUpperCase();
    g.font=`900 ${w*.125}px system-ui, sans-serif`;g.textAlign='center';g.lineJoin='round';g.lineWidth=w*.026;g.strokeStyle='#000';g.fillStyle='#fff';g.strokeText(ch,w/2,h*.2,w*.92);g.fillText(ch,w/2,h*.2,w*.92)}
-  else{
+  else if(!(this.opt&&this.opt.caps==='none')){
   g.font=`bold ${w*.056}px system-ui, sans-serif`;g.textAlign='center';
   const shown=s.text.slice(0,Math.ceil(s.text.length*Math.min(1,p*2.4))),full=this.wrap(g,s.text,w*.82).length,ls=this.wrap(g,shown,w*.82),y0=h*.8-(full-1)*w*.04;
   g.fillStyle='rgba(0,0,0,.5)';g.beginPath();g.roundRect(w*.05,y0-w*.075,w*.9,full*w*.08+w*.045,18);g.fill();
@@ -135,7 +137,7 @@ class VideoRenderer{
   const ownCtx=!shared;
   if(ctx.state==='suspended'){try{await Promise.race([ctx.resume(),new Promise(r=>setTimeout(r,800))])}catch(e){}}
   const dst=ctx.createMediaStreamDestination();
-  const durs=scenes.map(s=>s.buf?s.buf.duration+.7:4),total=durs.reduce((a,b)=>a+b,0);
+  const durs=scenes.map(s=>window.sceneDur(s)),total=durs.reduce((a,b)=>a+b,0);
   const st=cv.captureStream(30);
   const mt=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
   if(!mt)throw new Error('Browser tidak mendukung MediaRecorder');
@@ -158,7 +160,7 @@ class VideoRenderer{
    const e=useAudioClock?(ctx.currentTime-t0):((performance.now()-perfT0)/1000);
    if(e>=total)return res();
    if(e>=0){let i=0,a=0;while(i<scenes.length-1&&e>=a+durs[i]){a+=durs[i];i++}
-    if(i!==cur){if(cur>=0&&scenes[cur].clip)scenes[cur].clip.pause();cur=i;const c=scenes[i].clip;if(c){c.currentTime=0;c.play().catch(()=>{})}}
+    if(i!==cur){if(cur>=0&&scenes[cur].clip)scenes[cur].clip.pause();cur=i;const c=scenes[i].clip;if(c){c.currentTime=scenes[i].clipStart||0;c.play().catch(()=>{})}}
     this.draw(g,scenes[i],i,scenes.length,(e-a)/durs[i],e-a,e)}
    onP&&onP(Math.min(99,Math.max(0,e/total*100|0)));
    requestAnimationFrame(f)};f()});
