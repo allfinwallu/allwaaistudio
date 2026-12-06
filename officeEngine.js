@@ -1,4 +1,4 @@
-/* officeEngine.js v6.7 - animasi karakter halus (jalan, sholat, tidur, main game, tangga) + kamar tidur cewek/cowok + tembok berjendela kecil */
+/* officeEngine.js v6.8 - kafe dipindah ke utara, perokok hanya 4 karakter, pintu kamar & mushola, fasad Lt.2 tembok berjendela, siang lebih redup + skybox */
 (() => {
   const GW = 64, GH = 36;
   const WORLD_W = 32, WORLD_D = 18;
@@ -9,6 +9,8 @@
   const STAIR_BOTTOM = { x: 0.285, y: 0.505, floor: 1 };
   const STAIR_TOP    = { x: 0.285, y: 0.455, floor: 2 };
 
+  // Pintu Mushola di tembok timur (celah y 0.68-0.765, menghadap lorong kolam)
+  const MDOOR = [0.68, 0.765];
   // Peta halangan 64x36 [x1, y1, x2, y2] selaras dengan furnitur & tembok Lantai 1
   const BLOCKS = [
     [0.00, 0.00, 1.00, 0.14], [0.00, 0.89, 1.00, 1.00],
@@ -24,7 +26,7 @@
     [0.765, 0.275, 0.855, 0.350], [0.715, 0.440, 0.855, 0.462],
     // Sekat baris bawah (dengan celah koridor y: 0.46..0.54)
     [0.255, 0.545, 0.278, 0.89], [0.455, 0.545, 0.472, 0.89],
-    [0.655, 0.545, 0.675, 0.89], [0.855, 0.545, 0.875, 0.89],
+    [0.655, 0.545, 0.675, 0.89], [0.855, 0.545, 0.875, MDOOR[0]], [0.855, MDOOR[1], 0.875, 0.89],
     // Ruang Santai
     [0.072, 0.545, 0.225, 0.645], [0.070, 0.685, 0.118, 0.825],
     [0.135, 0.730, 0.195, 0.775], [0.105, 0.825, 0.200, 0.885],
@@ -57,10 +59,12 @@
     { x: 0.326, y: 0.753, head: 'w' }, { x: 0.505, y: 0.753, head: 'e' },
     { x: 0.326, y: 0.836, head: 'w' }, { x: 0.505, y: 0.836, head: 'e' }
   ].map(b => ({ ...b, floor: 2 }));
+  // Kafe Lt.2 dipindah ke area utara: 4 meja (masing-masing 2 bangku) + 3 bangku bar
+  const CAFE_TABLES = [[0.645, 0.335], [0.775, 0.335], [0.645, 0.430], [0.775, 0.430]];
   const BED_QUILTS_F = ['#f9a8d4', '#c4b5fd', '#fda4af', '#86efac'];
   const BED_QUILTS_M = ['#60a5fa', '#34d399', '#fbbf24', '#a78bfa', '#38bdf8', '#f97316'];
   // Pintu kamar (celah di dinding utara, y 0.555-0.570)
-  const DOOR_F = [0.136, 0.200], DOOR_M = [0.390, 0.440];
+  const DOOR_F = [0.143, 0.190], DOOR_M = [0.392, 0.440];
   const ROOM_WALL_Y = [0.620, 0.635]; // di bawah lorong yang mengitari lubang tangga (y 0.55-0.62)
 
   // Peta halangan Lantai 2 (dipakai pencari jalan agar karakter tidak menembus tembok/meja/ranjang)
@@ -72,7 +76,7 @@
     [0.545, 0.15, 0.558, 0.45], [0.545, 0.55, 0.558, 0.88],
     [0.085, 0.17, 0.240, 0.19], [0.145, 0.22, 0.225, 0.27],       // Dubbing
     [0.325, 0.20, 0.405, 0.26], [0.425, 0.20, 0.505, 0.26],       // meja naskah
-    [0.585, 0.57, 0.835, 0.615],                                  // konter kafe
+    [0.585, 0.185, 0.835, 0.232],                                 // konter/bar kafe (utara)
     [0.600, 0.655, 0.650, 0.680], [0.612, 0.695, 0.638, 0.718],   // PS
     [0.681, 0.655, 0.749, 0.685], [0.771, 0.655, 0.839, 0.685],   // meja PC
     [0.700, 0.695, 0.730, 0.718], [0.790, 0.695, 0.820, 0.718],   // kursi PC
@@ -82,6 +86,7 @@
     [0.272, ROOM_WALL_Y[0], 0.286, 0.885]
   ];
   BEDS_F.concat(BEDS_M).forEach(b => BLOCKS2.push([b.x - BED_L, b.y - BED_D, b.x + BED_L, b.y + BED_D]));
+  CAFE_TABLES.forEach(([tx, ty]) => BLOCKS2.push([tx - 0.020, ty - 0.024, tx + 0.020, ty + 0.024]));
   const GRID2 = new Uint8Array(GW * GH);
   BLOCKS2.forEach(([x1, y1, x2, y2]) => {
     const gx1 = Math.max(0, Math.floor(x1 * GW)), gy1 = Math.max(0, Math.floor(y1 * GH));
@@ -215,13 +220,15 @@
     sarmain: { x: 0.165, y: 0.295, floor: 2 }
   };
 
-  const F2_CAFE_SPOTS = [
-    { x: 0.630, y: 0.755, floor: 2 },
-    { x: 0.710, y: 0.755, floor: 2 },
-    { x: 0.790, y: 0.755, floor: 2 },
-    { x: 0.670, y: 0.840, floor: 2 },
-    { x: 0.770, y: 0.840, floor: 2 }
-  ];
+  // Kursi kafe: posisi + arah hadap (yaw) saat duduk
+  const F2_CAFE_SPOTS = [];
+  CAFE_TABLES.forEach(([tx, ty]) => {
+    F2_CAFE_SPOTS.push({ x: tx - 0.038, y: ty, floor: 2, yaw: Math.PI / 2 });
+    F2_CAFE_SPOTS.push({ x: tx + 0.038, y: ty, floor: 2, yaw: -Math.PI / 2 });
+  });
+  [0.625, 0.710, 0.795].forEach(bx => F2_CAFE_SPOTS.push({ x: bx, y: 0.262, floor: 2, yaw: Math.PI }));
+  // Hanya mereka yang boleh merokok
+  const SMOKERS = new Set(['ikhsan', 'sarmain', 'bima', 'allfin']);
 
   // Titik bermain PS & Komputer Gaming di area ruang kosong Kafe Lantai 2
   const F2_GAMING_SPOTS = [
@@ -290,7 +297,7 @@
   // Pose target satu karakter pada waktu t. st = { moving, climbing }
   function computePose(a, t, st) {
     const S = Math.sin, id = a.idx, P = poseZero();
-    let yaw = a._yawIdle, rate = 0.13, ring = false, cig = false;
+    let yaw = a._yawIdle, rate = 0.13, ring = false, cig = false, cup = false;
 
     if (a.swimming) {
       ring = true; rate = 0.2; yaw = st.moving ? a._mv : 0.35 * S(t * 0.0006 + id);
@@ -361,6 +368,15 @@
       P.armLZ = -0.06; P.armRZ = 0.06;
       P.bodyY = Math.abs(step) * 0.07; P.bodyRX = st.climbing ? 0.18 : 0.06; P.bodyRZ = step * 0.03;
       P.headRY = -step * 0.06;
+    } else if (a.floor === 2 && a._seatIdx !== undefined && !a.busy && !a.gamingRig &&
+      Math.hypot(a.x - F2_CAFE_SPOTS[a._seatIdx].x, a.y - F2_CAFE_SPOTS[a._seatIdx].y) < 0.015) {
+      // Duduk di bangku kafe, menyeruput kopi sambil melihat sekeliling
+      rate = 0.16; yaw = F2_CAFE_SPOTS[a._seatIdx].yaw; cup = true;
+      const sip = S(t * 0.0012 + id * 2.0) > 0.55;
+      P.bodyY = 0.04; P.bodyRX = 0.06; P.legLX = P.legRX = -1.3;
+      P.armLX = -1.0; P.armLZ = 0.15;
+      P.armRX = sip ? -2.25 : -1.05; P.armRZ = sip ? -0.2 : -0.12;
+      P.headRX = sip ? -0.12 : 0.08; P.headRY = sip ? 0 : S(t * 0.0009 + id) * 0.25;
     } else if (a.gamingRig && !a.busy) {
       // Duduk di kursi/sofa menghadap layar, memegang stik / mouse
       rate = 0.18; yaw = Math.PI; P.dz = -0.32;
@@ -389,7 +405,7 @@
       else if (v === 3) { P.armRX = -2.0; P.armRZ = -0.5; P.headRX = 0.12; }                          // memegang dagu
       else if (v === 4) { P.armRX = -1.4; P.armLX = -1.2; P.armLZ = 0.3; P.armRZ = -0.3; P.headRX = 0.3; } // melihat ponsel
     }
-    return { p: P, yaw, rate, ring, cig };
+    return { p: P, yaw, rate, ring, cig, cup };
   }
 
   function shadeHex(hex, amt) {
@@ -802,19 +818,19 @@
 
   const TIME_THEMES = {
     morning: {
-      sky: '#d7f0ff', hemiSky: '#fff9ed', hemiGnd: '#bfd5c8', hemiInt: 0.86,
-      sunCol: '#ffe8b6', sunInt: 0.66, sunPos: [22, 20, 14], indoorInt: 0.12, night: 0
+      sky: '#d7f0ff', skyTop: '#8ecbff', disc: '#fff0c8', cloud: '#fff8ee', hemiSky: '#fff4e0', hemiGnd: '#b7cbbd', hemiInt: 0.55,
+      sunCol: '#ffe0a8', sunInt: 0.46, sunPos: [22, 20, 14], indoorInt: 0.12, night: 0
     },
     day: {
-      sky: '#dbeeff', hemiSky: '#fffdf8', hemiGnd: '#c8d4e6', hemiInt: 0.90,
-      sunCol: '#fff6e5', sunInt: 0.70, sunPos: [16, 28, 18], indoorInt: 0.0, night: 0
+      sky: '#cfe4f8', skyTop: '#6aaeee', disc: '#fff3c4', cloud: '#ffffff', hemiSky: '#f6f4ec', hemiGnd: '#b9c6d8', hemiInt: 0.52,
+      sunCol: '#fff0d6', sunInt: 0.46, sunPos: [16, 28, 18], indoorInt: 0.0, night: 0
     },
     sunset: {
-      sky: '#f6b88e', hemiSky: '#ffdfba', hemiGnd: '#6b4c5e', hemiInt: 0.70,
-      sunCol: '#ff8c42', sunInt: 0.62, sunPos: [-22, 13, 18], indoorInt: 0.55, night: 0.45
+      sky: '#f6b88e', skyTop: '#6c7fc4', disc: '#ffb36b', cloud: '#ffd2b0', hemiSky: '#ffdfba', hemiGnd: '#6b4c5e', hemiInt: 0.58,
+      sunCol: '#ff8c42', sunInt: 0.52, sunPos: [-22, 13, 18], indoorInt: 0.55, night: 0.45
     },
     night: {
-      sky: '#0f172a', hemiSky: '#3b5284', hemiGnd: '#111827', hemiInt: 0.44,
+      sky: '#0f172a', skyTop: '#050913', disc: '#e8eeff', cloud: '#3b4766', hemiSky: '#3b5284', hemiGnd: '#111827', hemiInt: 0.44,
       sunCol: '#93c5fd', sunInt: 0.25, sunPos: [-14, 24, -14], indoorInt: 1.15, night: 1.0
     }
   };
@@ -831,7 +847,8 @@
     // Label Lantai 2
     { t: 'Dubbing & Rekaman', x: 0.19, y: 0.48, floor: 2 },
     { t: 'Naskah & Video AI', x: 0.44, y: 0.48, floor: 2 },
-    { t: 'Kafe Luas Lt.2',    x: 0.71, y: 0.48, floor: 2 },
+    { t: 'Kafe Luas Lt.2',    x: 0.71, y: 0.52, floor: 2 },
+    { t: 'Gaming & Santai',   x: 0.71, y: 0.92, floor: 2 },
     { t: 'Kamar Cewek', x: 0.17, y: 0.92, floor: 2 },
     { t: 'Kamar Cowok', x: 0.415, y: 0.92, floor: 2 }
   ];
@@ -1083,7 +1100,36 @@
       const T = window.THREE;
       this.scene = new T.Scene();
       this.scene.background = new T.Color('#dbeeff');
-      this.scene.fog = new T.Fog('#dbeeff', 52, 128);
+      this.scene.fog = new T.Fog('#cfe4f8', 52, 128);
+
+      // ===== Skybox: kubah langit gradasi + matahari/bulan + awan kotak melayang =====
+      this._skyMat = new T.ShaderMaterial({
+        uniforms: { topC: { value: new T.Color('#6aaeee') }, botC: { value: new T.Color('#cfe4f8') } },
+        vertexShader: 'varying float vH; void main(){ vH = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: 'uniform vec3 topC; uniform vec3 botC; varying float vH; void main(){ float h = clamp(vH, 0.0, 1.0); gl_FragColor = vec4(mix(botC, topC, pow(h, 0.6)), 1.0); }',
+        side: T.BackSide, depthWrite: false, fog: false
+      });
+      this._skyDome = new T.Mesh(new T.SphereGeometry(150, 24, 14), this._skyMat);
+      this._skyDome.frustumCulled = false; this._skyDome.renderOrder = -10;
+      this.scene.add(this._skyDome);
+      this._sunDisc = new T.Mesh(new T.SphereGeometry(6, 14, 10), new T.MeshBasicMaterial({ color: '#fff3c4', fog: false, depthWrite: false }));
+      this._sunDisc.frustumCulled = false; this._sunDisc.renderOrder = -9;
+      this.scene.add(this._sunDisc);
+      this._cloudMat = new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.92, fog: false });
+      this._clouds = [];
+      for (let i = 0; i < 14; i++) {
+        const g = new T.Group();
+        const w = 5 + (i % 4) * 1.6;
+        [[0, 0, 0, w, 1.5, 3.2], [-w * 0.28, 0.9, 0.2, w * 0.5, 1.4, 2.6], [w * 0.2, 1.0, -0.2, w * 0.45, 1.6, 2.4]].forEach(([x, y, z, bw, bh, bd]) => {
+          const b = new T.Mesh(new T.BoxGeometry(bw, bh, bd), this._cloudMat);
+          b.position.set(x, y, z); g.add(b);
+        });
+        const back = i % 2 === 0;
+        g.position.set(back ? -60 + ((i * 29) % 120) : (i % 4 === 1 ? -1 : 1) * (40 + (i * 11) % 30),
+          15 + (i * 7) % 10, back ? -62 + ((i * 13) % 34) : -30 + ((i * 17) % 60));
+        this.scene.add(g);
+        this._clouds.push({ g, sp: 0.006 + (i % 5) * 0.002 });
+      }
 
       this.camera = new T.PerspectiveCamera(35, 16 / 9, 0.5, 180);
       this.camera.position.set(0.5, 22, 23.5);
@@ -1118,9 +1164,9 @@
       window.addEventListener('pointerup', () => { this.cv.style.cursor = 'grab'; });
       this.cv.addEventListener('contextmenu', e => e.preventDefault());
 
-      this._hemiLight = new T.HemisphereLight('#fffdf8', '#c8d4e6', 0.90);
+      this._hemiLight = new T.HemisphereLight('#f6f4ec', '#b9c6d8', 0.52);
       this.scene.add(this._hemiLight);
-      const sun = new T.DirectionalLight('#fff6e5', 0.70);
+      const sun = new T.DirectionalLight('#fff0d6', 0.46);
       sun.position.set(16, 28, 18);
       sun.castShadow = true;
       sun.shadow.mapSize.width = 1024;
@@ -1232,6 +1278,32 @@
       });
       seg(cur, a1, h, 0, col);
       seg(a0, a1, 0.11, h, '#262335', { cast: false });            // lis atas
+    }
+
+    // Pintu berengsel yang membuka otomatis saat ada karakter mendekat
+    _addDoor(o) {
+      const T = window.THREE;
+      const len = o.len, h = o.h || 2.0, th = 0.12;
+      const pivot = new T.Group();
+      pivot.position.set(o.hx, o.baseY || 0, o.hz);
+      const alongX = o.axis === 'x';
+      const geo = new T.BoxGeometry(alongX ? len : th, h, alongX ? th : len);
+      const leaf = new T.Mesh(geo, new T.MeshLambertMaterial({ color: o.col || '#a9714b' }));
+      leaf.position.set(alongX ? len / 2 : 0, h / 2, alongX ? 0 : len / 2);
+      leaf.castShadow = true;
+      leaf.add(new T.LineSegments(new T.EdgesGeometry(geo), this._outlineMat));
+      const knobMat = new T.MeshLambertMaterial({ color: '#fbbf24' });
+      [-1, 1].forEach(sd => {
+        const kn = new T.Mesh(new T.BoxGeometry(0.10, 0.10, 0.10), knobMat);
+        kn.position.set(alongX ? len * 0.38 : sd * 0.09, -h * 0.02, alongX ? sd * 0.09 : len * 0.38);
+        leaf.add(kn);
+      });
+      pivot.add(leaf);
+      o.group.add(pivot);
+      (this._doors = this._doors || []).push({
+        pivot, floor: o.floor, openAng: o.openAng, t: 0, r: Math.max(1.5, len * 0.9),
+        cx: o.hx + (alongX ? len / 2 : 0), cz: o.hz + (alongX ? 0 : len / 2)
+      });
     }
 
     _plant(nx, ny, s = 1) {
@@ -1454,7 +1526,13 @@
       this._windowWall(0.26, 0.545, 0.272, 0.89, 2.6);
       this._windowWall(0.455, 0.545, 0.467, 0.89, 2.6);
       this._windowWall(0.655, 0.545, 0.667, 0.89, 2.6);
-      this._windowWall(0.855, 0.545, 0.867, 0.89, 2.6);
+      // Mushola: tembok timur dengan pintu (celah MDOOR) + jendela kecil
+      this._windowWall(0.855, 0.545, 0.867, MDOOR[0], 2.6);
+      this._windowWall(0.855, MDOOR[1], 0.867, 0.89, 2.6);
+      this._box(0.855, MDOOR[0], 0.867, MDOOR[1], 0.5, '#efe6d8', 2.1);
+      this._box(0.853, MDOOR[0] - 0.004, 0.869, MDOOR[0], 2.1, '#3b2516', 0, { outline: false });
+      this._box(0.853, MDOOR[1], 0.869, MDOOR[1] + 0.004, 2.1, '#3b2516', 0, { outline: false });
+      this._addDoor({ group: this.scene, floor: 1, baseY: 0, hx: toX(0.861), hz: toZ(MDOOR[0]), len: (MDOOR[1] - MDOOR[0]) * WORLD_D, axis: 'z', openAng: -1.5, h: 2.1, col: '#3d7a49' });
 
       // 1. RUANG SYUTING / STUDIO REKAMAN (Terang merata + Softbox + Kamera)
       this._box(0.072, 0.16, 0.088, 0.36, 2.25, '#22c55e', 0);
@@ -1677,9 +1755,39 @@
       addF2(0.450, 0.21, 0.480, 0.24, 0.34, '#38bdf8', 0.86);
 
       // Zona C: Kafe Luas Lantai 2 + PS & PC Gaming di Ruang Kosong + Karpet Rebahan
-      addF2(0.585, 0.57, 0.835, 0.615, 0.95, '#9c6644', 0);
-      addF2(0.605, 0.575, 0.655, 0.610, 0.48, '#475569', 0.95);
-      addF2(0.745, 0.575, 0.780, 0.590, 0.72, '#ffffff', 1.15, { mat: { map: makeMenuTex() }, outline: false });
+      // Kafe dipindah ke area utara (bekas ruang kosong): lantai keramik, bar, meja + bangku, tanaman, lampu gantung
+      const cafeFloorN = new T.Mesh(
+        new T.PlaneGeometry(WORLD_W * 0.30, WORLD_D * 0.34),
+        new T.MeshLambertMaterial({ map: makeCafeFloorTex() })
+      );
+      cafeFloorN.rotation.x = -Math.PI / 2;
+      cafeFloorN.position.set(toX(0.708), FLOOR2_Y + 0.03, toZ(0.35));
+      cafeFloorN.receiveShadow = true;
+      this._f2Group.add(cafeFloorN);
+      this._windowWall(0.852, 0.15, 0.868, 0.55, 3.15, { group: this._f2Group, baseY: FLOOR2_Y, color: '#efe2cf', sill: 1.2, top: 2.2, winW: 1.4 }); // tembok timur kafe
+      addF2(0.585, 0.185, 0.835, 0.232, 0.95, '#9c6644', 0);                           // bar
+      addF2(0.605, 0.190, 0.655, 0.226, 0.48, '#475569', 0.95);                        // mesin kopi
+      addF2(0.668, 0.195, 0.690, 0.222, 0.22, '#1e293b', 0.95);                        // kasir
+      addF2(0.760, 0.192, 0.820, 0.226, 0.34, '#fde68a', 0.95, { mat: { transparent: true, opacity: 0.8 }, outline: false }); // etalase roti
+      addF2(0.700, 0.152, 0.782, 0.162, 0.72, '#ffffff', 1.55, { mat: { map: makeMenuTex() }, outline: false }); // papan menu di tembok
+      CAFE_TABLES.forEach(([tx, ty]) => {
+        addF2(tx - 0.019, ty - 0.022, tx + 0.019, ty + 0.022, 0.06, '#e3be8e', 0.72);              // meja
+        addF2(tx - 0.004, ty - 0.005, tx + 0.004, ty + 0.005, 0.72, '#8d5b34', 0, { outline: false }); // kaki meja
+        addF2(tx - 0.007, ty - 0.008, tx + 0.007, ty + 0.002, 0.07, '#ffffff', 0.78, { outline: false }); // cangkir
+        [-1, 1].forEach(sd => addF2(tx + sd * 0.038 - 0.008, ty - 0.013, tx + sd * 0.038 + 0.008, ty + 0.013, 0.45, '#b45309', 0)); // bangku
+      });
+      [0.625, 0.710, 0.795].forEach(bx => addF2(bx - 0.008, 0.250, bx + 0.008, 0.275, 0.52, '#b45309', 0)); // bangku bar
+      [[0.575, 0.505], [0.845, 0.505], [0.845, 0.175]].forEach(([px, py]) => {                    // tanaman
+        addF2(px - 0.008, py - 0.012, px + 0.008, py + 0.012, 0.32, '#e5dcd2', 0);
+        addF2(px - 0.012, py - 0.017, px + 0.012, py + 0.017, 0.55, '#2f9e44', 0.32, { outline: false });
+      });
+      const cafeLampMat = new T.MeshLambertMaterial({ color: '#fde68a', emissive: new T.Color('#fbbf24'), emissiveIntensity: 0 });
+      [0.625, 0.710, 0.795].forEach(lx => addF2(lx - 0.008, 0.300, lx + 0.008, 0.318, 0.16, '#fde68a', 2.3, { mat: cafeLampMat, outline: false }));
+      const cafeLight = new T.PointLight('#ffe09e', 0, 12, 1.4);
+      cafeLight.position.set(toX(0.71), FLOOR2_Y + 2.1, toZ(0.32));
+      this._f2Group.add(cafeLight);
+      this._nightOnlyLights.push(cafeLight);
+      this._nightOnlyBulbs.push(cafeLampMat);
 
       // Karpet empuk untuk rebahan santai di area bawah Kafe Lt.2
       addF2(0.600, 0.790, 0.825, 0.875, 0.04, '#b45309', 0.03, { cast: false });
@@ -1720,6 +1828,10 @@
         addF2(d[0], wy1, d[1], wy2, 0.30, '#5b3a22', RWH - 0.30);
         const cx = (d[0] + d[1]) / 2;
         addF2(cx - 0.014, wy2, cx + 0.014, wy2 + 0.006, 0.26, col, RWH - 0.62, { outline: false });
+      });
+
+      [DOOR_F, DOOR_M].forEach(d => {
+        this._addDoor({ group: this._f2Group, floor: 2, baseY: FLOOR2_Y, hx: toX(d[0]), hz: toZ((wy1 + wy2) / 2), len: (d[1] - d[0]) * WORLD_W, axis: 'x', openAng: -1.5, h: 2.0, col: '#a9714b' });
       });
 
       const makeBed = (b, quilt) => {
@@ -1784,7 +1896,18 @@
       addExtBox(0.05, 0.12, 0.068, 0.90, 2.75, '#ede0d4', 3.85, { opacity: 1 });
       addExtBox(0.858, 0.555, 0.872, 0.90, 2.75, '#ede0d4', 3.85, { opacity: 1 });
       addExtBox(0.955, 0.12, 0.97, 0.56, 2.75, '#ede0d4', 3.85, { opacity: 1 });
-      addExtBox(0.068, 0.892, 0.858, 0.900, 2.55, '#93c5fd', 3.95, { opacity: 0.45 });
+      // Fasad depan Lt.2: area kamar (kiri) = tembok dengan jendela kaca kecil; area kafe (kanan) tetap kaca lebar
+      const wW = 0.034;
+      let fx = 0.068;
+      [0.12, 0.215, 0.34, 0.415, 0.49].forEach(wx => {
+        addExtBox(fx, 0.892, wx - wW / 2, 0.900, 2.6, '#e8d8c3', 3.85, { opacity: 1 });
+        addExtBox(wx - wW / 2, 0.892, wx + wW / 2, 0.900, 1.2, '#e8d8c3', 3.85, { opacity: 1 });
+        addExtBox(wx - wW / 2, 0.892, wx + wW / 2, 0.900, 0.55, '#e8d8c3', 5.90, { opacity: 1 });
+        addExtBox(wx - wW / 2, 0.8935, wx + wW / 2, 0.8985, 0.85, '#93c5fd', 5.05, { opacity: 0.55 });
+        fx = wx + wW / 2;
+      });
+      addExtBox(fx, 0.892, 0.548, 0.900, 2.6, '#e8d8c3', 3.85, { opacity: 1 });
+      addExtBox(0.548, 0.892, 0.858, 0.900, 2.55, '#93c5fd', 3.95, { opacity: 0.45 });
       addExtBox(0.05, 0.888, 0.865, 0.908, 0.24, '#1f1a2e', 6.47, { opacity: 1 });
 
       addExtBox(0.045, 0.115, 0.875, 0.908, 0.30, '#f1e7d8', 6.60, { opacity: 1 });
@@ -1952,7 +2075,12 @@
         smokePuffs.push(pf);
       }
 
-      return { root, bodyPivot, headGroup, legL, legR, armL, armR, swimRing, cigGroup, smokePuffs };
+      // Cangkir kopi di tangan kanan (tampil saat duduk di kafe)
+      const cup = new T.Mesh(new T.BoxGeometry(0.11, 0.13, 0.11), new T.MeshLambertMaterial({ color: '#ffffff' }));
+      cup.position.set(0, -0.50, 0.10); cup.visible = false;
+      armR.add(cup);
+
+      return { root, bodyPivot, headGroup, legL, legR, armL, armR, swimRing, cigGroup, smokePuffs, cup };
     }
 
     _initChars() {
@@ -2113,6 +2241,23 @@
           if (a.sleeping) { a.sleeping = 0; a.wait = 30 + Math.random() * 120; }
         });
       }
+    }
+
+    // Pilih kursi kafe yang masih kosong
+    _pickSeat(a, chars) {
+      const taken = new Set();
+      chars.forEach(c => {
+        if (c === a || c._seatIdx === undefined) return;
+        const st = F2_CAFE_SPOTS[c._seatIdx];
+        const end = c.path.length ? c.path[c.path.length - 1] : c;
+        if (Math.hypot(end.x - st.x, end.y - st.y) < 0.03) taken.add(c._seatIdx);
+      });
+      const all = F2_CAFE_SPOTS.map((_, i) => i);
+      const free = all.filter(i => !taken.has(i));
+      const pool = free.length ? free : all;
+      const idx = pool[(Math.random() * pool.length) | 0];
+      a._seatIdx = idx;
+      return F2_CAFE_SPOTS[idx];
     }
 
     _planMove(a, tx, ty, targetFloor = 1) {
@@ -2314,6 +2459,13 @@
       this.scene.background.lerp(targetSky, k);
       if (this.scene.fog) this.scene.fog.color.lerp(targetSky, k);
 
+      if (this._skyMat) {
+        this._skyMat.uniforms.topC.value.lerp(new T.Color(th.skyTop), k);
+        this._skyMat.uniforms.botC.value.lerp(targetSky, k);
+        this._sunDisc.material.color.lerp(new T.Color(th.disc), k);
+        this._cloudMat.color.lerp(new T.Color(th.cloud), k);
+        this._cloudMat.opacity += ((th.night > 0.5 ? 0.7 : 0.92) - this._cloudMat.opacity) * k;
+      }
       this._hemiLight.color.lerp(new T.Color(th.hemiSky), k);
       this._hemiLight.groundColor.lerp(new T.Color(th.hemiGnd), k);
       this._hemiLight.intensity += (th.hemiInt - this._hemiLight.intensity) * k;
@@ -2375,8 +2527,31 @@
       if (this._waterTex) this._waterTex.offset.y = (t * 0.00018) % 1;
       if (this._buoy) this._buoy.position.y = 0.18 + Math.sin(t * 0.003) * 0.04;
 
+      if (this._skyDome) {
+        const cp = this.camera.position;
+        this._skyDome.position.copy(cp);
+        const sp = this._sunLight.position;
+        const len = Math.hypot(sp.x, sp.y, sp.z) || 1;
+        this._sunDisc.position.set(cp.x + sp.x / len * 135, cp.y + sp.y / len * 135, cp.z + sp.z / len * 135);
+        this._clouds.forEach(c => { c.g.position.x += c.sp; if (c.g.position.x > 85) c.g.position.x = -85; });
+      }
+
       const speed = this.walkSpeed;
       const chars = Object.values(this.a);
+
+      // Pintu otomatis: terbuka bila ada karakter di dekatnya, menutup lagi saat sudah lewat
+      if (this._doors) {
+        this._doors.forEach(d => {
+          let near = false;
+          for (const c of chars) {
+            if ((c.floor || 1) !== d.floor) continue;
+            const ddx = toX(c.x) - d.cx, ddz = toZ(c.y) - d.cz;
+            if (ddx * ddx + ddz * ddz < d.r * d.r) { near = true; break; }
+          }
+          d.t += ((near ? 1 : 0) - d.t) * 0.1;
+          d.pivot.rotation.y = d.t * d.openAng;
+        });
+      }
       const swimmersCount = chars.filter(c => c.swimming || c.pendingSwim).length;
 
       chars.forEach(a => {
@@ -2412,11 +2587,11 @@
                 a.path = this._planMove(a, pickG.x, pickG.y, 2);
                 a.wait = 450 + Math.random() * 450;
               } else {
-                const cSpot = F2_CAFE_SPOTS[(Math.random() * F2_CAFE_SPOTS.length) | 0];
+                const cSpot = this._pickSeat(a, chars);
                 a.path = this._planMove(a, cSpot.x, cSpot.y, 2);
                 a.wait = 300 + Math.random() * 400;
               }
-            } else if (Math.random() < 0.22) {
+            } else if (SMOKERS.has(a.id) && Math.random() < 0.22) {
               a.gamingRig = null; a.pendingRig = null; a.lounging = 0; a.smoking = 1;
               const sSpot = F2_SMOKE_SPOTS[(Math.random() * F2_SMOKE_SPOTS.length) | 0];
               a.path = this._planMove(a, sSpot.x, sSpot.y, 2);
@@ -2428,7 +2603,7 @@
               a.wait = 420 + Math.random() * 420;
             } else if (Math.random() < 0.35) {
               a.gamingRig = null; a.pendingRig = null; a.lounging = 0; a.smoking = 0;
-              const cSpot = F2_CAFE_SPOTS[(Math.random() * F2_CAFE_SPOTS.length) | 0];
+              const cSpot = this._pickSeat(a, chars);
               a.path = this._planMove(a, cSpot.x, cSpot.y, 2);
               a.wait = 300 + Math.random() * 400;
             } else {
@@ -2475,6 +2650,7 @@
         m3.armR.rotation.set(cur.armRX, 0, cur.armRZ);
         m3.swimRing.visible = tp.ring;
         m3.cigGroup.visible = tp.cig;
+        m3.cup.visible = tp.cup;
 
         // Update kepulan asap 3D saat merokok di kafe
         m3.smokePuffs.forEach((pf, k) => {
