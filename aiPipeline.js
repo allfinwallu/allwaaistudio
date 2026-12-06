@@ -78,7 +78,7 @@ function makeFallbackCanvas(label, style) {
 
 /* ===== Ketahanan jaringan & model ===== */
 const NET = {
-  routerTimeout: { text: 50000, image: 90000, voice: 50000 }, // batas tunggu satu panggilan AIRouter
+  routerTimeout: { text: 50000, image: 90000, voice: 50000, video: 600000 }, // batas tunggu satu panggilan AIRouter (video: polling hingga ±9,5 menit)
   freeTimeout: { text: 40000, voice: 30000 },                 // batas tunggu Puter / Pollinations
   textTries: 2,        // percobaan teks Pollinations
   backoff: 1200,       // jeda dasar antar percobaan (ms), naik bertahap
@@ -308,6 +308,13 @@ const AIPipeline = {
     // 3) Latar lokal (selalu berhasil)
     return makeFallbackCanvas(prompt, style);
   },
+
+  /* Klip video AI (Bima lewat AIRouter, mis. ClassAI kling-2.6). null bila belum diatur atau gagal. */
+  async clip(prompt, style = 'Kartun 3D', opt = {}) {
+    const full = `${prompt}, ${STYLES[style] || ''}, vertical 9:16 video, smooth cinematic camera movement, natural motion, no on-screen text, no speech`;
+    return await routed('video', 'bima', R => R.video('bima', full, opt));
+  },
+  hasClip() { return !!(window.AIRouter && typeof AIRouter.label === 'function' && AIRouter.label('bima', 'skill', null)); },
 
   async veoPrompts(texts, style = 'Kartun 3D') {
     const raw = await this.chat(

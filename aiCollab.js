@@ -201,7 +201,7 @@
   }
   const slot = (key, model) => ({ p: 'classai', model, key, base: '', vf: '', vm: '', size: '' });
 
-  function applyClassAI(key, mText, mImg, mVoice) {
+  function applyClassAI(key, mText, mImg, mVoice, mVideo) {
     const c = cfg();
     if (!c) throw new Error('AIRouter belum siap');
     Object.keys(c.roles).forEach(id => {
@@ -209,6 +209,7 @@
     });
     if (mImg && c.roles.ikhsan && c.roles.ikhsan.skill) c.roles.ikhsan.skill[0] = slot(key, mImg);
     if (mVoice && c.roles.syifa && c.roles.syifa.skill) c.roles.syifa.skill[0] = slot(key, mVoice);
+    if (mVideo && c.roles.bima && c.roles.bima.skill) c.roles.bima.skill[0] = slot(key, mVideo === '-' ? '' : mVideo);
     persist(c);
     P.resetHealth && P.resetHealth();
   }
@@ -248,11 +249,14 @@
       '<input id="caText" list="caTextL" autocomplete="off" placeholder="ketik atau pilih, mis. claude-sonnet-5" style="width:100%;margin-bottom:8px"><datalist id="caTextL"></datalist>' +
       '<label style="display:flex;gap:6px;align-items:center;font-size:12.5px;font-weight:600;margin-bottom:6px"><input type="checkbox" id="caMedia" style="width:auto"> Pakai ClassAI juga untuk gambar (Ikhsan) dan suara (Syifa)</label>' +
       '<div id="caMediaBox" style="display:none;gap:6px;margin-bottom:8px"><input id="caImg" list="caImgL" placeholder="model gambar" style="width:100%;margin-bottom:6px"><datalist id="caImgL"></datalist><input id="caVoice" list="caVoiceL" placeholder="model suara (tts)" style="width:100%"><datalist id="caVoiceL"></datalist></div>' +
+      '<label style="display:flex;gap:6px;align-items:center;font-size:12.5px;font-weight:600;margin-bottom:6px"><input type="checkbox" id="caVid" style="width:auto"> Pakai ClassAI juga untuk klip video (Bima) <span style="font-weight:400;color:var(--mut)">· memakai kredit</span></label>' +
+      '<div id="caVidBox" style="display:none;margin-bottom:8px"><input id="caVidM" placeholder="model video" value="kling-2.6" style="width:100%"></div>' +
       '<div id="caOut" style="font-size:12.5px;color:var(--mut);min-height:18px;margin-bottom:8px;word-break:break-word"></div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" id="caApply">Terapkan ke semua karakter</button><button type="button" class="s" id="caTest">Tes koneksi</button><button type="button" class="s" id="caClose">Tutup</button></div>';
     document.body.append(dlg);
     const g = id => dlg.querySelector('#' + id), out = t => { g('caOut').textContent = t; };
     g('caMedia').onchange = () => { g('caMediaBox').style.display = g('caMedia').checked ? 'grid' : 'none'; };
+    g('caVid').onchange = () => { g('caVidBox').style.display = g('caVid').checked ? 'block' : 'none'; };
     g('caClose').onclick = () => dlg.close();
     box.querySelector('#caBtn').onclick = () => {
       const c = cfg(), s = c && c.roles.allfin && c.roles.allfin.text[0];
@@ -260,6 +264,8 @@
       out(''); dlg.showModal();
     };
     const fill = (id, list) => { const dl = g(id); dl.innerHTML = ''; list.forEach(m => dl.append(new Option(m.id, m.id))); };
+    // Katalog bawaan: daftar model teks langsung bisa dipilih tanpa memuat dulu
+    if (window.CLASSAI_MODELS) fill('caTextL', window.CLASSAI_MODELS);
     g('caLoad').onclick = async () => {
       const key = g('caKey').value.trim();
       if (!key) return out('Isi API key dulu.');
@@ -284,7 +290,8 @@
       const key = g('caKey').value.trim(), m = g('caText').value.trim();
       if (!key || !m) return out('Isi API key dan model teks dulu.');
       const media = g('caMedia').checked;
-      try { applyClassAI(key, m, media ? g('caImg').value.trim() : '', media ? g('caVoice').value.trim() : ''); }
+      const vid = g('caVid').checked ? (g('caVidM').value.trim() || '-') : '';
+      try { applyClassAI(key, m, media ? g('caImg').value.trim() : '', media ? g('caVoice').value.trim() : '', vid); }
       catch (e) { return out('❌ ' + e.message); }
       out('✅ Tersimpan untuk semua karakter. Buka ⚙️ Pengaturan AI untuk melihat atau mengubah per karakter.');
       stat('ClassAI Pro terpasang untuk semua karakter.');

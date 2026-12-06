@@ -80,8 +80,7 @@
   const base = s => (s.base || BASES[s.p] || '').replace(/\/+$/, '');
   function ready(s, kind) {
     if (!s || !s.p || !s.key) return false;
-    if (kind === 'video') return false; // adapter video menyusul (tahap 2)
-    if ((s.p === 'custom') && !s.base) return false;
+    if ((s.p === 'custom') && !s.base) return false; // video: model boleh kosong (bawaan kling-2.6)
     if ((kind === 'text' || kind === 'image') && !s.model) return false;
     return true;
   }
@@ -101,6 +100,7 @@
     return 'err';
   }
   const note = msg => { const el = document.getElementById('stat'); if (el) el.textContent = msg; };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
   const b64ToBuf = b64 => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
 
   /* ---------- HTTP: lewat /api/proxy bila ada, kalau tidak langsung ---------- */
@@ -159,12 +159,21 @@
         items = (Array.isArray(d) ? d : []).filter(m => m.can_do_text_to_speech !== false).map(m => ({ id: m.model_id, name: m.name || '' }));
       } else {
         // classai, openai, kustom: format OpenAI (GET /models)
-        const d = await http(base(s) + '/models', { method: 'GET', headers: { Authorization: 'Bearer ' + s.key } });
+        let d;
+        try {
+          d = await http(base(s) + '/models', { method: 'GET', headers: { Authorization: 'Bearer ' + s.key } });
+        } catch (e) {
+          // ClassAI: bila daftar online gagal (bukan karena key ditolak / kredit habis), pakai katalog bawaan
+          const keyProblem = e.status === 401 || e.status === 402 || e.status === 403;
+          if (s.p === 'classai' && !keyProblem && kind === 'text' && window.CLASSAI_MODELS) d = { data: window.CLASSAI_MODELS.map(m => ({ id: m.id })) };
+          else throw e;
+        }
         const arr = Array.isArray(d) ? d : (d.data || d.models || []);
         items = arr.map(m => typeof m === 'string' ? { id: m, name: '' } : { id: m.id || m.name || m.model, name: '' });
         const rx = {
           image: /image|dall|flux|sdxl|stable|imagen|midjourney/i,
-          voice: /tts|speech|voice|audio/i
+          voice: /tts|speech|voice|audio/i,
+          video: /kling|video|veo|sora|wan|hailuo|runway|luma|seedance|pika|vidu|minimax/i
         };
         const skip = /embed|whisper|moderation|rerank|tts|dall|image|transcri|speech|audio|realtime|sora|video/i;
         const f = items.filter(m => m.id && (kind === 'text' ? !skip.test(m.id) : (rx[kind] || /./).test(m.id)));
@@ -224,6 +233,62 @@
         im.onload = () => res(im); im.onerror = () => rej(new Error('Gambar tidak bisa dimuat'));
         im.src = src;
       });
+    },
+    /* Video (ClassAI Router): POST /videos -> polling GET /videos/{id} tiap 10 dtk -> GET /videos/{id}/content.
+       Mengembalikan elemen <video> siap pakai sebagai latar adegan (senyap, berulang).
+       Gagal tidak ditagih. 402 = kredit habis, 422 = ditolak filter keamanan, 429 = coba lagi nanti. */
+    async video(s, prompt, o = {}) {
+      const B = base(s), H = { Authorization: 'Bearer ' + s.key };
+      const secs = parseInt(o.seconds || s.vm, 10) || 5;
+      let v = await http(B + '/videos', {
+        headers: H,
+        body: {
+          model: s.model || 'kling-2.6', prompt,
+          aspect_ratio: o.aspect || s.size || '9:16',
+          resolution: o.resolution || s.vf || '720p',
+          seconds: secs
+        }
+      });
+      const id = v && v.id;
+      if (!id) throw new Error('Balasan video tidak berisi id');
+      const ACTIVE = /^(in_progress|queued|pending|processing|running|submitted)$/i;
+      const t0 = Date.now(), LIMIT = 9.5 * 60 * 1000;
+      let bad = 0;
+      while (ACTIVE.test(String(v.status || ''))) {
+        if (Date.now() - t0 > LIMIT) throw new Error('Video terlalu lama diproses (lebih dari 9 menit)');
+        if (o.onProgress) o.onProgress(v.progress, Math.round((Date.now() - t0) / 1000));
+        await sleep(10000);
+        try {
+          v = await http(B + '/videos/' + encodeURIComponent(id), { method: 'GET', headers: H });
+          bad = 0;
+        } catch (e) {
+          // gangguan sesaat (jaringan / 5xx / 429) boleh diulang; key salah, kredit habis dsb. langsung berhenti
+          const transient = !e.status || e.status >= 500 || e.status === 429 || e.status === 408;
+          if (!transient || ++bad >= 4) throw e;
+        }
+      }
+      if (v.status !== 'completed') {
+        const er = v.error;
+        const why = (er && (er.message || er.code)) || (typeof er === 'string' ? er : '') || v.status || 'tidak diketahui';
+        throw new Error('Video gagal (tidak ditagih): ' + why);
+      }
+      // Unduh langsung dari browser (file besar melewati batas respons Vercel); kalau diblokir CORS, lewat /api/proxy
+      const cu = B + '/videos/' + encodeURIComponent(id) + '/content';
+      let ab;
+      try {
+        const r = await fetch(cu, { headers: H });
+        if (!r.ok) throw mkErr(r.status, await r.text());
+        ab = await r.arrayBuffer();
+      } catch (e) {
+        if (e.status) throw e;
+        ab = await http(cu, { method: 'GET', headers: H, type: 'binary' });
+      }
+      const el = document.createElement('video');
+      el.muted = true; el.loop = true; el.playsInline = true; el.preload = 'auto';
+      el.src = URL.createObjectURL(new Blob([ab], { type: 'video/mp4' }));
+      await new Promise(res => { el.onloadeddata = res; el.onerror = res; setTimeout(res, 15000); });
+      if (!(el.readyState >= 2)) { URL.revokeObjectURL(el.src); throw new Error('Klip video terunduh tetapi tidak bisa diputar'); }
+      return el;
     }
   };
 
@@ -256,6 +321,7 @@
     text: (role, prompt) => run(role, 'text', 'text', s => A.text(s, prompt)),
     image: (role, prompt) => run(role, 'skill', 'image', s => A.image(s, prompt)),
     voice: (role, text, fem) => run(role, 'skill', 'voice', s => A.voice(s, text, fem)),
+    video: (role, prompt, opt) => run(role, 'skill', 'video', s => A.video(s, prompt, opt)),
     // true bila boleh memakai AI gratis bawaan (selalu true kalau belum ada penyedia berbayar yang siap)
     freeAllowed: (role, sec = 'text') => cfg.settings.free || activeCount(role, sec) === 0,
     label(role, sec, fallback) {
@@ -285,6 +351,7 @@
   }
   function hint(kind, p) {
     if (kind === 'voice') return p === 'elevenlabs' ? 'eleven_multilingual_v2 (boleh kosong)' : 'tts-1 (boleh kosong)';
+    if (kind === 'video') return 'kling-2.6 (boleh kosong)';
     if (p === 'classai') return 'ID model, mis. claude-sonnet-5 (lihat Model catalog)';
     return 'nama model';
   }
@@ -294,13 +361,15 @@
     const voice = kind === 'voice'
       ? '<label>Voice ID putri<input data-f="vf" placeholder="kosong = bawaan"></label><label>Voice ID putra<input data-f="vm" placeholder="kosong = bawaan"></label>' : '';
     const size = kind === 'image' ? '<label>Ukuran gambar<input data-f="size" placeholder="1024x1536"></label>' : '';
-    const note = kind === 'video' ? '<div class="full aiOut">Adapter video menyusul setelah dokumentasi API dilihat (tahap 2). Key bisa disimpan sekarang.</div>' : '';
+    const vid = kind === 'video'
+      ? '<label>Rasio (aspect_ratio)<input data-f="size" placeholder="9:16"></label><label>Resolusi<input data-f="vf" placeholder="720p"></label><label>Durasi per klip (detik)<input data-f="vm" placeholder="5"></label>' : '';
+    const note = kind === 'video' ? '<div class="full aiOut">Satu klip dibuat per adegan dan memakai kredit (kosong = 9:16 · 720p · 5 detik). Klip yang gagal tidak ditagih; adegan itu memakai gambar latar.</div>' : '';
     return '<div class="aiSlot" data-role="' + role + '" data-sec="' + sec + '" data-i="' + i + '" data-kind="' + kind + '">' +
       '<label class="full">' + (i === 0 ? 'Utama' : 'Cadangan') + ' · Penyedia<select data-f="p">' + opts + '</select></label>' +
       '<label>Model<input data-f="model" autocomplete="off"></label>' +
       '<label>API key<span class="aiKey"><input data-f="key" type="password" autocomplete="off" spellcheck="false"><button type="button" class="s" data-act="eye" title="Lihat/sembunyikan">👁</button></span></label>' +
       '<label class="full" data-wrap="base">Base URL (alamat API)<input data-f="base" placeholder="https://contoh.com/v1"></label>' +
-      voice + size + note +
+      voice + size + vid + note +
       '<div class="full"><button type="button" class="s" data-act="models" style="margin:0">📥 Muat model</button> <button type="button" class="s" data-act="test" style="margin:0">Tes koneksi</button> <span class="aiOut" data-out></span></div>' +
       '<div class="full aiMList" data-wrap="mlist" style="display:none"><input data-msearch placeholder="Cari model…" autocomplete="off"><select data-mpick size="6"></select><span class="aiOut" data-mcount></span></div>' +
       '</div>';
@@ -336,7 +405,6 @@
   async function loadModels(el) {
     const role = el.dataset.role, sec = el.dataset.sec, i = +el.dataset.i, kind = el.dataset.kind;
     const s = cfg.roles[role][sec][i], out = q(el, '[data-out]');
-    if (kind === 'video') { out.textContent = 'Video: adapter menyusul (tahap 2).'; return; }
     if (!s.p) { out.textContent = 'Pilih penyedia dulu.'; return; }
     if (!s.key) { out.textContent = 'Isi API key dulu.'; return; }
     if (s.p === 'custom' && !s.base) { out.textContent = 'Isi Base URL dulu.'; return; }
@@ -369,10 +437,18 @@
   async function testSlot(el) {
     const role = el.dataset.role, sec = el.dataset.sec, i = +el.dataset.i, kind = el.dataset.kind;
     const s = cfg.roles[role][sec][i], out = q(el, '[data-out]');
-    if (kind === 'video') { out.textContent = 'Video: adapter menyusul (tahap 2).'; return; }
     if (!ready(s, kind)) { out.textContent = 'Lengkapi penyedia, model, dan API key dulu.'; return; }
     out.textContent = 'Menguji…';
     try {
+      if (kind === 'video') {
+        // Membuat video memakai kredit, jadi tes hanya memeriksa API key (gratis)
+        const list = await A.models(s, 'video');
+        const want = s.model || 'kling-2.6', has = list.some(m => m.id === want);
+        out.textContent = '✅ API key valid (' + list.length + ' model). ' + (has ? 'Model ' + want + ' tersedia. ' : 'Model ' + want + ' tidak ada di daftar, cek ID-nya. ') + 'Video tidak dibuat saat tes agar kredit tidak terpakai.';
+        setSt(role, sec, i, 'ok', 'Berhasil');
+        refreshChips();
+        return;
+      }
       if (kind === 'text') {
         const r = await A.text(s, 'Balas hanya dengan satu kata: OK');
         out.textContent = '✅ Balasan: ' + String(r).slice(0, 60);
