@@ -1,0 +1,38 @@
+# ALLZA STUDIO AI – versi aplikasi
+
+Proyek ini bisa dipakai tiga cara. Kode web asli tidak diubah selain satu baris di `aiRouter.js`
+(proxy juga diizinkan di skema `app://` milik Electron).
+
+## 1. Aplikasi desktop (Windows / macOS / Linux) – Electron
+Butuh Node.js 18+.
+
+```bash
+npm install
+npm start            # jalankan sebagai aplikasi untuk uji coba
+npm run dist:win     # hasil: release/*.exe (installer + portable)
+npm run dist:mac     # hasil: release/*.dmg   (harus dijalankan di Mac)
+npm run dist:linux   # hasil: release/*.AppImage, *.deb
+```
+Tanpa Mac/Windows? Push ke GitHub lalu jalankan workflow **Build aplikasi desktop**
+(Actions → Run workflow); installer untuk ketiga sistem muncul di Artifacts.
+
+Cara kerja:
+- `npm run prepare-app` menyalin file ke `dist-app/` dan mengganti CDN three.js & Supabase dengan salinan lokal.
+- `electron/main.js` memuat `app://allwa/index.html` dan menjalankan logika `/api/proxy` di dalam aplikasi,
+  jadi tidak perlu Vercel dan tidak kena CORS. API key tetap hanya di komputer pengguna.
+- Host tambahan untuk proxy: setel environment variable `EXTRA_HOSTS` (pisahkan koma) sebelum membuka aplikasi.
+
+## 2. PWA (Android / iPhone / Chrome / Edge) – tanpa build
+Deploy ke Vercel seperti biasa (`vercel.json` tidak berubah). Buka situsnya lewat HTTPS lalu pilih
+**Install app** (Chrome/Edge) atau **Add to Home Screen** (Android/iOS). File yang ditambahkan:
+`manifest.webmanifest`, `sw.js`, folder `icons/`.
+
+## 3. APK Android (opsional)
+Setelah PWA online, buat APK dengan https://www.pwabuilder.com (masukkan URL Vercel) atau Bubblewrap.
+
+## Catatan
+- `js.puter.com/v2/` adalah layanan online, tidak bisa dibundel: fitur yang memakainya butuh internet.
+- Login Google (Supabase) sering diblokir Google di jendela Electron. Di aplikasi desktop pakai login email;
+  login Google tetap normal di versi PWA/web.
+- Ikon bawaan (huruf "A" oranye) ada di `build/` dan `icons/`; ganti dengan logo Anda, ukuran 512×512.
+- Build pertama belum diuji di komputer saya (tanpa internet untuk `npm install`); jika ada error, kirim pesannya.
