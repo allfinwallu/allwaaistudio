@@ -280,7 +280,7 @@ video{width:100%;max-height:58vh;border-radius:14px;background:#090812;border:1p
 </style></head><body>
 <header>
   <div class="brand-box">
-    <h1 class="brand-title"><span class="brand-emoji">🏢</span>ALLZA STUDIO AI<span class="ver-badge">v6.3 3D DIRECTOR</span></h1>
+    <h1 class="brand-title"><span class="brand-emoji">🏢</span>ALLZA STUDIO AI<span class="ver-badge">v6.5 DOWNLOAD FIX</span></h1>
     <p>Visual AI bawaan 3D variatif · serial berepisode In This Town 3D · subtitle tonjolan &amp; render 30FPS TikTok.</p>
   </div>
 </header>
@@ -495,7 +495,18 @@ async function produce(){if(busy)return;busy=1;$('#rerender').disabled=1;try{
  off.work('bima','Render 30FPS 0%');
  const{blob,ext}=await new VideoRenderer().render(S,p=>{off.say('bima','Render '+p+'%');stat('Bima merender video 30FPS '+p+'%…')},{mood:$('#mood').value,caps:$('#caps').value,toon,is3DStage:st3d,isInThisTown:itt,epLabel:(itt||S.length>=12)?('EPISODE '+epNum):''});off.rest('bima');
  if($('#v').src&&$('#v').src.startsWith('blob:'))URL.revokeObjectURL($('#v').src);
- const url=URL.createObjectURL(blob);$('#v').src=url;saveToLib(blob,ext);$('#dl').href=url;$('#dl').download='allza-studio-ai.'+ext;rows();
+ const url=URL.createObjectURL(blob);$('#v').src=url;saveToLib(blob,ext);
+ const fn='allza-studio-ai.'+ext;$('#dl').href=url;$('#dl').download=fn;
+ $('#dl').onclick=async(e)=>{
+  if(!blob||!blob.size){e.preventDefault();alert('File video kosong (0 KB). Coba muat ulang halaman atau gunakan gaya Animasi 2D.');return;}
+  if(/iPad|iPhone|iPod/.test(navigator.userAgent)&&navigator.canShare){
+   try{
+    const file=new File([blob],fn,{type:blob.type||'video/mp4'});
+    if(navigator.canShare({files:[file]})){e.preventDefault();await navigator.share({files:[file],title:fn});return;}
+   }catch(err){}
+  }
+ };
+ rows();
  stat((miss?`Video jadi. ${miss} gambar/suara gagal dibuat dan diganti cadangan.`:'Video jadi (30 FPS mulus untuk TikTok)!')+(vfail?` ${vfail} klip video AI gagal.`:''));off.work('allfin','Cek video');$('#dV').showModal();
 }catch(e){console.error(e);['sarmain','ikhsan','syifa','bima'].forEach(k=>off.rest(k));stat('Gagal: '+e.message)}finally{busy=0;$('#rerender').disabled=0}}
 
@@ -574,7 +585,24 @@ async function libOpen(){const box=$('#libRows');box.textContent='Memuat…';if(
   const q=x=>r.querySelector(x);if(m.thumb)q('img').src=m.thumb;q('.t').textContent=m.title;
   q('span').textContent=d+' · '+(m.dur?Math.round(m.dur)+' dtk · ':'')+fmtB(m.size)+(m.style?' · '+m.style:'');
   q('.p').onclick=async()=>{const b=await VideoLibrary.get(m.id);if(!b)return;libRev();libUrl=URL.createObjectURL(b);const v=$('#libV');v.style.display='block';v.src=libUrl;v.play().catch(()=>{});v.scrollIntoView({block:'nearest'})};
-  q('.d').onclick=async e=>{const a=e.currentTarget;if(a.href&&a.dataset.ok)return;e.preventDefault();const b=await VideoLibrary.get(m.id);if(!b)return;a.href=URL.createObjectURL(b);a.download=(m.title.replace(/[^\p{L}\p{N} ._-]/gu,'').trim()||'video')+'.'+m.ext;a.dataset.ok=1;a.click()};
+  q('.d').onclick=async e=>{
+  const a=e.currentTarget;
+  const fn=(m.title.replace(/[^\p{L}\p{N} ._-]/gu,'').trim()||'video')+'.'+m.ext;
+  if(/iPad|iPhone|iPod/.test(navigator.userAgent)&&navigator.canShare){
+   e.preventDefault();
+   const b=await VideoLibrary.get(m.id);if(!b||!b.size)return alert('File video kosong.');
+   try{
+    const file=new File([b],fn,{type:b.type||'video/mp4'});
+    if(navigator.canShare({files:[file]})){await navigator.share({files:[file],title:fn});return;}
+   }catch(err){}
+   window.open(URL.createObjectURL(b),'_blank');
+   return;
+  }
+  if(a.href&&a.dataset.ok)return;
+  e.preventDefault();
+  const b=await VideoLibrary.get(m.id);if(!b)return;
+  a.href=URL.createObjectURL(b);a.download=fn;a.dataset.ok=1;a.click();
+ };
   q('.n').onclick=async()=>{const t=prompt('Nama video:',m.title);if(!t||!t.trim())return;await VideoLibrary.rename(m.id,t.trim());libOpen()};
   q('.u').onclick=()=>{if(!m.scenes||!m.scenes.length)return alert('Naskah video ini tidak tersimpan.');if(busy)return alert('Tunggu proses yang berjalan selesai.');
    topic=m.topic||'';idea=m.title;S=m.scenes.map((c,i)=>Object.assign(mk(c.text,i),{who:c.who||'allfin',itt:c.itt||null}));libRev();$('#dLib').close();openScript()};

@@ -1,4 +1,4 @@
-/* videoRenderer.js v4.4 (Hybrid 3D WebGL + Anti-Blank 2.5D Isometric Stage Engine for iOS/iPadOS Safari + Script-Driven Action Director + 30FPS TikTok CFR + Subtitle Tonjolan 3D + 10 Instrumen & SFX + Thumbnail 3D) */
+/* videoRenderer.js v4.5 (iPadOS Safari Download & captureStream(30) Fix + (Hybrid 3D WebGL + Anti-Blank 2.5D Isometric Stage Engine for iOS/iPadOS Safari + Script-Driven Action Director + 30FPS TikTok CFR + Subtitle Tonjolan 3D + 10 Instrumen & SFX + Thumbnail 3D) */
 const PRESENTERS = {
   allfin: { n: 'Allfin', col: '#2f6fed', hair: '#222', acc: 'tie' },
   nurma: { n: 'Nurma', col: '#e8559b', hj: 1, f: 1, acc: 'none' },
@@ -1466,7 +1466,7 @@ class VideoRenderer {
     let accCut = 0;
     durs.forEach(d => { cutTimes.push(accCut); accCut += d; });
 
-    const st = cv.captureStream ? cv.captureStream(0) : cv.captureStream(30);
+    const st = cv.captureStream(30);
     const vTrack = st.getVideoTracks()[0];
 
     const mt = [
