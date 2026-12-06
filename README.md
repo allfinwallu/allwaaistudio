@@ -82,3 +82,17 @@ Catatan:
 - APK dari PWABuilder/Bubblewrap (TWA) memuat situs Vercel Anda, jadi cukup **deploy ulang** agar fitur ini muncul di APK. `sw.js` naik ke `allwa-v2` agar cache lama diganti.
 - Berkas baru: `bridge.js`. Perubahan kecil: `index.html` (tombol, hook `AllwaApp`, opsi "Tanpa teks"), `videoRenderer.js` & `toonEngine.js`
   (durasi adegan tanpa suara = durasi klip, "mulai di detik", mode bersih, tanpa teks), `sw.js`, `electron/main.js` (izin baca clipboard).
+
+## 🚀 Thumbnail, caption otomatis & kirim ke TikTok
+Setelah video selesai dirender, dialog hasil punya tombol **🚀 Thumbnail & TikTok** (juga ada di **Video Tersimpan** per video).
+- **Thumbnail 1080×1920**: pilih salah satu dari 6 frame video, teks sampul diusulkan AI (3 pilihan, bisa diedit), 3 gaya (Klasik, Banner, Neon). Simpan sebagai PNG.
+- **Caption + hashtag AI**: 3 gaya (Penasaran, Edukatif, Santai) + 10 hashtag yang bisa di-klik on/off. Bila AI gagal, memakai contoh bawaan. Bisa dibuat ulang.
+- **Kirim ke TikTok**: caption otomatis disalin. Di HP (HTTPS/PWA) lembar Bagikan terbuka dengan file video, pilih TikTok. Bila tidak didukung atau di komputer, video diunduh lalu app/halaman unggah TikTok dibuka.
+- **Batasan**: TikTok tidak mengizinkan app lain mengisi caption/video langsung ke dalam app-nya (Content Posting API butuh pendaftaran & audit TikTok). Karena itu caption perlu **ditempel** sekali di TikTok.
+- Berkas baru: `publishKit.js`. Perubahan kecil: `index.html`, `sw.js` (`allwa-v3`). Deploy ulang agar muncul di PWA/APK.
+
+## 🎨 Aneka gaya subtitle
+Menu **Teks** kini punya grup *Gaya subtitle lainnya* (12 gaya: Karaoke kuning, Tebal di tengah/viral, Kotak di kata aktif, Kapsul putih, Neon, Komik pop,
+Minimalis, Mesin ketik, Warna-warni, Berita, Memantul, Garis bawah bergerak) di samping 3 pilihan lama. Tombol **🎨 Pratinjau** membuka galeri contoh yang bergerak;
+ketuk satu gaya untuk memakainya. Pilihan diingat di perangkat. Berlaku untuk mode biasa maupun animasi 2D, serta Studio Sambung (menu Teks-nya ikut).
+Berkas baru: `subtitleStyles.js`. Perubahan kecil: `videoRenderer.js` (1 baris), `toonEngine.js` (1 baris), `index.html`, `sw.js` (`allwa-v4`).

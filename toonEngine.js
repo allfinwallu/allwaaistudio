@@ -333,6 +333,7 @@
 
   /* ---------- subtitle karaoke ---------- */
   P.caption = function (g, s, A, el, p) {
+    if (window.SubtitleStyles && SubtitleStyles.has(this.opt && this.opt.caps)) return SubtitleStyles.draw(this, g, s, A.wi, el, p);
     if (this.opt && this.opt.caps === 'none') return;
     const { w, h } = this, toks = (s.text || '').split(/\s+/).filter(Boolean); if (!toks.length) return;
     const wi = Math.max(0, A.wi < 0 ? 0 : A.wi), big = this.opt && this.opt.caps === 'big';

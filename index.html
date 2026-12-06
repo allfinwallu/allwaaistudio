@@ -289,7 +289,7 @@ video{width:100%;max-height:58vh;border-radius:14px;background:#090812;border:1p
 <div class="card">
  <span class="sec-label">Panel Produksi Konten</span>
  <div class="ctrl-top"><input id="topic" placeholder="Topik video, contoh: usaha barbershop"><button id="go">Mulai kerja</button></div>
- <div class="opt"><label>Gaya <select id="style"></select></label><label>Musik <select id="mood"><option value="santai">Santai</option><option value="semangat">Semangat</option><option value="tenang">Tenang</option><option value="tanpa">Tanpa musik</option></select></label><label>Teks <select id="caps"><option value="sub">Subtitle biasa</option><option value="big">Besar per kata (Shorts)</option><option value="none">Tanpa teks</option></select></label><label>Klip video AI <select id="vidMode"><option value="0">Mati (hemat kredit)</option><option value="1">Adegan 1 saja</option><option value="all">Semua adegan</option></select></label></div>
+ <div class="opt"><label>Gaya <select id="style"></select></label><label>Musik <select id="mood"><option value="santai">Santai</option><option value="semangat">Semangat</option><option value="tenang">Tenang</option><option value="tanpa">Tanpa musik</option></select></label><label>Teks <select id="caps"><option value="sub">Subtitle biasa</option><option value="big">Besar per kata (Shorts)</option><option value="none">Tanpa teks</option></select><button type="button" class="s" id="capPick" title="Lihat contoh bergerak semua gaya subtitle" style="margin:0 0 0 6px;padding:6px 10px;font-size:12.5px">🎨 Pratinjau</button></label><label>Klip video AI <select id="vidMode"><option value="0">Mati (hemat kredit)</option><option value="1">Adegan 1 saja</option><option value="all">Semua adegan</option></select></label></div>
  <div class="allfin-bar">
   <button type="button" class="s" id="wakeBtn">⏰ Allfin Bangunkan Tim</button>
   <button type="button" class="s" id="aiSetBtn">⚙️ Pengaturan AI</button>
@@ -332,7 +332,7 @@ video{width:100%;max-height:58vh;border-radius:14px;background:#090812;border:1p
 <textarea id="txt"></textarea><button id="ok">Setujui &amp; produksi</button><button class="s" id="toBridge" title="Salin narasi ke ElevenLabs, buat klip di generator video, lalu unggah hasilnya">🔗 Suara &amp; video lewat link</button><button class="s" id="cancelS">Batal</button></dialog>
 
 <dialog id="dV"><h2>🎬 Cek video (Allfin)</h2><video id="v" controls playsinline></video>
-<a class="btn" id="dl" download>⬇️ Unduh video</a><button class="s" id="veoBtn">🎥 Klip Veo (Gemini)</button><button class="s" id="closeV">Tutup</button>
+<a class="btn" id="dl" download>⬇️ Unduh video</a><button id="pubBtn">🚀 Thumbnail &amp; TikTok</button><button class="s" id="veoBtn">🎥 Klip Veo (Gemini)</button><button class="s" id="closeV">Tutup</button>
 <h2 style="margin-top:16px;font-size:15px">Revisi per adegan (pembawa narasi, teks, gambar)</h2><div id="rows"></div>
 <button id="rerender">Render ulang (hanya yang berubah)</button><button class="s" id="rvAll">Revisi semua dengan AI</button></dialog>
 
@@ -362,16 +362,18 @@ video{width:100%;max-height:58vh;border-radius:14px;background:#090812;border:1p
 <script src="videoRenderer.js"></script>
 <script src="toonEngine.js"></script>
 <script src="videoLibrary.js"></script>
+<script src="subtitleStyles.js"></script>
+<script src="publishKit.js"></script>
 <script>if("serviceWorker"in navigator&&/^https?:$/.test(location.protocol))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
 <script>
 const $=s=>document.querySelector(s),stat=t=>$('#stat').textContent=t;
 const off=new OfficeEngine($('#o'));off.start();
 $('#resetCam').onclick=()=>off.resetCamera();
 Object.keys(STYLES).forEach(k=>$('#style').add(new Option(k,k)));
-let topic='',idea='',S=[],busy=0;
+let topic='',idea='',S=[],busy=0;let lastR=null;
 const mk=(t,i=0)=>({text:t,who:['allfin','nurma'][i%2],dT:1,dI:1,dV:1,dC:1}),GEN=k=>PRESENTERS[k].f?1:0;
 const TOON_STYLE='Animasi 2D hidup (gratis)',isToon=v=>v===TOON_STYLE||v==='Kartun flat 2D (Shorts)';
-$('#style').onchange=()=>{S.forEach(s=>{s.dI=1;s.dC=1;s.dT=1});if(isToon($('#style').value))$('#caps').value='sub'};
+$('#style').onchange=()=>{S.forEach(s=>{s.dI=1;s.dC=1;s.dT=1});if(isToon($('#style').value)&&!/^st-/.test($('#caps').value))$('#caps').value='sub'};
 $('#go').onclick=async()=>{topic=$('#topic').value.trim();if(!topic)return $('#topic').focus();
  AIPipeline.audioCtx();$('#go').disabled=1;$('#ideas').textContent='';off.work('allfin','Silakan, tim!');off.work('rida','Cari ide…');stat('Rida mencari ide…');
  const a=await AIPipeline.ideas(topic);off.rest('rida');off.rest('allfin');
@@ -407,7 +409,7 @@ async function produce(){if(busy)return;busy=1;$('#rerender').disabled=1;try{
  off.work('bima','Render 0%');
  const{blob,ext}=await new VideoRenderer().render(S,p=>{off.say('bima','Render '+p+'%');stat('Bima merender video '+p+'%…')},{mood:$('#mood').value,caps:$('#caps').value,toon});off.rest('bima');
  if($('#v').src&&$('#v').src.startsWith('blob:'))URL.revokeObjectURL($('#v').src);
- const url=URL.createObjectURL(blob);$('#v').src=url;saveToLib(blob,ext);$('#dl').href=url;$('#dl').download='allza-studio-ai.'+ext;rows();
+ const url=URL.createObjectURL(blob);$('#v').src=url;lastR={blob,ext};saveToLib(blob,ext);$('#dl').href=url;$('#dl').download='allza-studio-ai.'+ext;rows();
  stat((miss?`Video jadi. ${miss} gambar/suara gagal dibuat dan diganti cadangan.`:'Video jadi!')+(vfail?` ${vfail} klip video AI gagal (tidak ditagih), adegan itu memakai gambar latar.`:''));off.work('allfin','Cek video');$('#dV').showModal();
 }catch(e){console.error(e);['sarmain','ikhsan','syifa','bima'].forEach(k=>off.rest(k));stat('Gagal: '+e.message)}finally{busy=0;$('#rerender').disabled=0}}
 function rows(){const box=$('#rows');box.textContent='';S.forEach((s,i)=>{const r=document.createElement('div');r.className='row';
@@ -437,7 +439,7 @@ async function libOpen(){const box=$('#libRows');box.textContent='Memuat…';if(
  box.textContent='';if(!L.length){box.textContent='Belum ada video. Video yang selesai dibuat akan muncul di sini.';return}
  L.forEach(m=>{const r=document.createElement('div');r.className='row';r.style.alignItems='flex-start';
   const d=new Date(m.ts).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'});
-  r.innerHTML='<img style="width:54px;height:96px;object-fit:cover;border-radius:8px;background:#222;flex:none"><div style="flex:1;min-width:0"><b class="t" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></b><span style="font-size:11.5px;color:var(--mut)"></span><div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px"><button class="s p">▶ Putar</button><a class="btn d" style="margin:0;padding:8px 10px;font-size:12px">⬇ Unduh</a><button class="s n">✏️ Ganti nama</button><button class="s u">📝 Pakai naskah</button><button class="s x">🗑️</button></div></div>';
+  r.innerHTML='<img style="width:54px;height:96px;object-fit:cover;border-radius:8px;background:#222;flex:none"><div style="flex:1;min-width:0"><b class="t" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></b><span style="font-size:11.5px;color:var(--mut)"></span><div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px"><button class="s p">▶ Putar</button><a class="btn d" style="margin:0;padding:8px 10px;font-size:12px">⬇ Unduh</a><button class="s n">✏️ Ganti nama</button><button class="s u">📝 Pakai naskah</button><button class="s k">🚀 TikTok</button><button class="s x">🗑️</button></div></div>';
   const q=x=>r.querySelector(x);if(m.thumb)q('img').src=m.thumb;q('.t').textContent=m.title;
   q('span').textContent=d+' · '+(m.dur?Math.round(m.dur)+' dtk · ':'')+fmtB(m.size)+(m.style?' · '+m.style:'');
   q('.p').onclick=async()=>{const b=await VideoLibrary.get(m.id);if(!b)return;libRev();libUrl=URL.createObjectURL(b);const v=$('#libV');v.style.display='block';v.src=libUrl;v.play().catch(()=>{});v.scrollIntoView({block:'nearest'})};
@@ -445,12 +447,18 @@ async function libOpen(){const box=$('#libRows');box.textContent='Memuat…';if(
   q('.n').onclick=async()=>{const t=prompt('Nama video:',m.title);if(!t||!t.trim())return;await VideoLibrary.rename(m.id,t.trim());libOpen()};
   q('.u').onclick=()=>{if(!m.scenes||!m.scenes.length)return alert('Naskah video ini tidak tersimpan.');if(busy)return alert('Tunggu proses yang berjalan selesai.');
    topic=m.topic||'';idea=m.title;S=m.scenes.map((c,i)=>Object.assign(mk(c.text,i),{who:c.who||'allfin'}));libRev();$('#dLib').close();openScript()};
+  q('.k').onclick=async()=>{const b=await VideoLibrary.get(m.id);if(!b)return;PublishKit.open({blob:b,ext:m.ext,title:m.title,topic:m.topic,scenes:m.scenes})};
   q('.x').onclick=async()=>{if(!confirm('Hapus video "'+m.title+'" dari riwayat?'))return;await VideoLibrary.remove(m.id);libOpen()};
   box.append(r)})}
 $('#libBtn').onclick=libOpen;
 $('#libClose').onclick=()=>{libRev();$('#libV').pause();$('#dLib').close()};
 $('#dLib').addEventListener('close',()=>{libRev();$('#libV').removeAttribute('src');$('#libV').style.display='none'});
 $('#libClear').onclick=async()=>{if(!confirm('Hapus SEMUA video tersimpan? Ini tidak bisa dibatalkan.'))return;await VideoLibrary.clear();libOpen()};
+
+
+/* ===== Thumbnail + caption + kirim ke TikTok (publishKit.js) ===== */
+const pubMeta=()=>({title:idea||topic||'Video',topic,scenes:S.map(s=>({text:s.text}))});
+$('#pubBtn').onclick=()=>{if(!lastR)return alert('Belum ada video yang dirender.');PublishKit.open(Object.assign({blob:lastR.blob,ext:lastR.ext},pubMeta()))};
 
 /* ===== Kuota Veo + klip manual (Dewi, Admin Kuota) ===== */
 const QK='kav-quota-v1',PT=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'});
