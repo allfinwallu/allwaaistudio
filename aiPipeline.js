@@ -1,7 +1,4 @@
-/* aiPipeline.js v3.6 (+ suara natural per kalimat dengan waktu tiap kata, rantai TTS gratis: AIRouter -> Puter -> Pollinations audio)
-   v3.5 (tahan banting: timeout, retry + backoff, pemutus sirkuit saat model/endpoint 404, kuota habis atau tidak merespons;
-   cadangan otomatis AIRouter -> Puter -> Pollinations -> Canvas lokal)
-   Ide (Rida) -> Naskah (Ayi) -> Storyboard (Sarmain) -> Gambar (Ikhsan/AIRouter/Pollinations/Canvas) -> Suara (Syifa/Puter.js) */
+/* aiPipeline.js v4.0 (+ Mode Narasi "In This Town..." Roblox Story + Suara Natural + Pemutus Sirkuit) */
 const CFG = {
   textUrl: 'https://text.pollinations.ai/',
   imgUrl: 'https://image.pollinations.ai/prompt/',
@@ -13,6 +10,7 @@ const CFG = {
 };
 
 const STYLES = {
+  'In This Town (Roblox Story)': 'blocky Roblox R6 character style, expressive anime face, dramatic dark town lighting, vibrant contrast, no text',
   'Animasi 2D hidup (gratis)': 'flat 2D cartoon illustration, thick black outlines, simple geometric shapes, solid flat colors, no text',
   'Kartun flat 2D (Shorts)': 'flat 2D cartoon illustration, thick black outlines, simple geometric shapes, solid flat colors, same cartoon character with round head and dot eyes in every scene, plain teal classroom wall background, minimal details, no text',
   'Kartun 3D': 'cartoon 3d illustration, vibrant colors, expressive characters, no text',
@@ -27,6 +25,7 @@ function makeFallbackCanvas(label, style) {
   cv.height = CFG.imgH;
   const g = cv.getContext('2d');
   const pal = {
+    'In This Town (Roblox Story)': ['#09090b', '#ef4444', '#14b8a6'],
     'Kartun 3D': ['#1e1b4b', '#f97316', '#38bdf8'],
     'Anime': ['#1f1635', '#ec4899', '#a78bfa'],
     'Realistis': ['#111827', '#d97706', '#94a3b8'],
@@ -42,9 +41,13 @@ function makeFallbackCanvas(label, style) {
 
   g.fillStyle = pal[1];
   g.globalAlpha = 0.22;
-  g.beginPath(); g.arc(cv.width * 0.78, cv.height * 0.24, 210, 0, Math.PI * 2); g.fill();
+  g.beginPath();
+  g.arc(cv.width * 0.78, cv.height * 0.24, 210, 0, Math.PI * 2);
+  g.fill();
   g.fillStyle = pal[2];
-  g.beginPath(); g.arc(cv.width * 0.22, cv.height * 0.76, 240, 0, Math.PI * 2); g.fill();
+  g.beginPath();
+  g.arc(cv.width * 0.22, cv.height * 0.76, 240, 0, Math.PI * 2);
+  g.fill();
   g.globalAlpha = 1;
 
   g.strokeStyle = 'rgba(255,255,255,0.22)';
@@ -66,9 +69,7 @@ function makeFallbackCanvas(label, style) {
       g.fillText(line, cv.width / 2, y);
       line = w;
       y += 36;
-    } else {
-      line = test;
-    }
+    } else line = test;
   }
   if (line) g.fillText(line, cv.width / 2, y);
 
@@ -78,15 +79,13 @@ function makeFallbackCanvas(label, style) {
   return cv;
 }
 
-
-/* ===== Ketahanan jaringan & model ===== */
 const NET = {
-  routerTimeout: { text: 50000, image: 90000, voice: 50000, video: 600000 }, // batas tunggu satu panggilan AIRouter (video: polling hingga ±9,5 menit)
-  freeTimeout: { text: 40000, voice: 30000 },                 // batas tunggu Puter / Pollinations
-  textTries: 2,        // percobaan teks Pollinations
-  backoff: 1200,       // jeda dasar antar percobaan (ms), naik bertahap
-  failThreshold: 2,    // gagal berturut-turut sebelum layanan diistirahatkan
-  cooldown: 60000      // lama istirahat awal (ms); makin lama bila terus gagal, maks 5x
+  routerTimeout: { text: 50000, image: 90000, voice: 50000, video: 600000 },
+  freeTimeout: { text: 40000, voice: 30000 },
+  textTries: 2,
+  backoff: 1200,
+  failThreshold: 2,
+  cooldown: 60000
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const errMsg = e => String((e && (e.message || (e.error && e.error.message))) || e || 'error');
@@ -102,6 +101,7 @@ function withTimeout(p, ms, label) {
     })
   ]).finally(() => clearTimeout(t));
 }
+
 async function fetchT(url, ms, opt) {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), ms);
@@ -109,36 +109,32 @@ async function fetchT(url, ms, opt) {
   finally { clearTimeout(t); }
 }
 
-/* Pemutus sirkuit: layanan yang gagal berturut-turut diistirahatkan sementara,
-   jadi adegan berikutnya langsung memakai cadangan tanpa menunggu timeout lagi. */
 const Health = {
   s: {},
   isOpen(k) { const b = this.s[k]; return !!(b && b.until > Date.now()); },
   ok(k) { delete this.s[k]; },
   fail(k, why, threshold) {
     const b = this.s[k] || (this.s[k] = { n: 0, until: 0, why: '' });
-    b.n++; b.why = String(why || '');
+    b.n++;
+    b.why = String(why || '');
     if (b.n >= (threshold || NET.failThreshold)) {
       const ms = NET.cooldown * Math.min(b.n - (threshold || NET.failThreshold) + 1, 5);
       b.until = Date.now() + ms;
       const nm = { router: 'Router AI', puter: 'Puter', poll: 'Pollinations' }[k.split(':')[0]] || k;
       const el = typeof document !== 'undefined' && document.getElementById('stat');
       if (el) el.textContent = nm + ' (' + k.split(':').slice(1).join(' ') + ') bermasalah, pakai cadangan ±' + Math.round(ms / 1000) + ' dtk.';
-      console.warn('[Health]', k, 'diistirahatkan', Math.round(ms / 1000) + 's:', b.why);
     }
   },
   reset() { this.s = {}; }
 };
 
-/* AI gratis (Puter/Pollinations) hanya boleh dipakai bila pengaturan mengizinkan */
 const freeOK = (role, sec) => !(window.AIRouter && typeof AIRouter.freeAllowed === 'function') || AIRouter.freeAllowed(role, sec);
 
-/* Panggil AIRouter dengan batas waktu + pemutus sirkuit. Mengembalikan null bila gagal. */
 async function routed(kind, role, fn) {
   const R = window.AIRouter;
   if (!R || typeof R[kind] !== 'function') return null;
   const sec = kind === 'text' ? 'text' : 'skill';
-  if (typeof R.label === 'function' && !R.label(role, sec, null)) return null; // belum ada penyedia yang siap
+  if (typeof R.label === 'function' && !R.label(role, sec, null)) return null;
   const k = 'router:' + kind + ':' + role;
   if (Health.isOpen(k)) return null;
   try {
@@ -146,7 +142,6 @@ async function routed(kind, role, fn) {
     if (r != null && r !== '') { Health.ok(k); return r; }
     Health.fail(k, 'balasan kosong');
   } catch (e) {
-    console.warn('AIRouter ' + kind + ' gagal, lanjut cadangan:', e);
     Health.fail(k, errMsg(e));
   }
   return null;
@@ -171,17 +166,14 @@ const AIPipeline = {
     return this.ctx;
   },
 
-  /* status layanan yang sedang diistirahatkan (untuk debug) dan tombol reset */
   health() { return JSON.parse(JSON.stringify(Health.s)); },
   resetHealth() { Health.reset(); },
 
   async chat(prompt, role = 'allfin') {
-    // 1) AIRouter (penyedia pengguna, sudah punya cadangan antar-slot)
     const rt = await routed('text', role, R => R.text(role, prompt));
     if (rt && String(rt).trim()) return String(rt);
     if (!freeOK(role, 'text')) return null;
 
-    // 2) Puter
     if (window.puter && puter.ai && typeof puter.ai.chat === 'function' && !Health.isOpen('puter:text')) {
       try {
         const r = await withTimeout(puter.ai.chat(prompt), NET.freeTimeout.text, 'Puter chat');
@@ -189,12 +181,10 @@ const AIPipeline = {
         if (t && String(t).trim()) { Health.ok('puter:text'); return String(t); }
         Health.fail('puter:text', 'balasan kosong');
       } catch (e) {
-        console.warn('puter chat gagal', e);
         Health.fail('puter:text', errMsg(e));
       }
     }
 
-    // 3) Pollinations (retry + backoff untuk 429/5xx/timeout)
     if (!Health.isOpen('poll:text')) {
       let why = 'gagal';
       for (let k = 0; k < NET.textTries; k++) {
@@ -206,11 +196,10 @@ const AIPipeline = {
             why = 'balasan kosong/tidak valid';
           } else {
             why = 'HTTP ' + r.status;
-            if (!retryable(r.status)) break; // 404 dsb: percuma diulang
+            if (!retryable(r.status)) break;
           }
         } catch (e) {
           why = e && e.name === 'AbortError' ? 'timeout' : errMsg(e);
-          console.warn('pollinations text gagal', e);
         }
         if (k < NET.textTries - 1) await sleep(NET.backoff * (k + 1));
       }
@@ -231,22 +220,56 @@ const AIPipeline = {
     }
   },
 
-  async ideas(topic) {
-    const raw = await this.chat(
-      `Beri 5 judul ide video pendek berbahasa Indonesia tentang "${topic}". Balas HANYA array JSON berisi 5 string.`,
-      'rida'
-    );
+  async ideas(topic, isInThisTown = false) {
+    const prompt = isInThisTown
+      ? `Beri 5 premis cerita pendek viral bergaya "In This Town..." (Roblox R6 Story) tentang "${topic}". Tiap ide harus memakai pola "Di Kota Ini, [HAL NORMAL] Dilarang..." disertai satu kalimat plot twist mengejutkan. Balas HANYA array JSON berisi 5 string.`
+      : `Beri 5 judul ide video pendek berbahasa Indonesia tentang "${topic}". Balas HANYA array JSON berisi 5 string.`;
+    const raw = await this.chat(prompt, 'rida');
     const a = this.parse(raw || '');
-    return (a || [
+    if (a) return a.map(String).slice(0, 5);
+    if (isInThisTown) {
+      return [
+        `Di Kota Ini, TIDUR Dilarang... (Yang tertidur digantikan bayangan)`,
+        `Di Kota Ini, BERSUARA di Malam Hari Dilarang... (Mereka mendengar napasmu)`,
+        `Di Kota Ini, BERCERMIN Dilarang... (Pantulanmu punya rencana sendiri)`,
+        `Di Kota Ini, MENOLEH KE BELAKANG Dilarang... (Langkah kaki itu bukan temanmu)`,
+        `Di Kota Ini, TERSENYUM Dilarang... (Senyum palsu menarik perhatian Watcher)`
+      ];
+    }
+    return [
       `5 fakta mengejutkan tentang ${topic}`,
       `Kesalahan pemula soal ${topic}`,
       `Cara mudah mulai ${topic} dalam sehari`,
       `Mitos vs fakta ${topic}`,
       `Kisah sukses di balik ${topic}`
-    ]).map(String).slice(0, 5);
+    ];
   },
 
-  async script(idea, topic = '') {
+  async script(idea, topic = '', isInThisTown = false) {
+    if (isInThisTown) {
+      const q = `Tulis naskah cerita pendek orang pertama ("Aku") bergaya "In This Town..." (Roblox Story) berjudul "${idea}" dalam bahasa Indonesia yang menegangkan dan cepat.
+Aturan wajib:
+- Baris 1 HARUS dimulai dengan "Di kota ini, ..." sebagai Hook.
+- Bagi menjadi 12 frasa pendek (1 kalimat singkat per baris, 5-10 kata per baris) mengikuti alur: Hook -> Aturan kota -> Hidup di bawah aturan -> Seseorang melanggar -> Penemuan mengerikan -> Plot Twist mengejutkan -> CTA Subscribe.
+- Balas HANYA array JSON berisi 12 string.`;
+      const raw = await this.chat(q, 'ayi');
+      const a = this.parse(raw || '');
+      return (a || [
+        `Di kota ini, tidur adalah hal yang dilarang.`,
+        `Setiap tengah malam, para Watcher berpatroli di jalanan.`,
+        `Kami bertahan hidup dengan kopi pekat setiap jam.`,
+        `Sudah tiga tahun aku tidak pernah memejamkan mata.`,
+        `Sampai malam ini, adikku Milo ketiduran di sofa.`,
+        `Pintu kamar berderit terbuka perlahan dari lorong gelap.`,
+        `Sosok abu-abu tinggi dengan mata putih menyala masuk.`,
+        `Aku menarik lengannya dan melihat syal biru familiar.`,
+        `Itu Theo, sahabatku yang hilang bulan lalu.`,
+        `Lalu aku sadar sebuah kenyataan yang mengerikan.`,
+        `Bukan tidur yang mengubahmu, tapi terus terjaga.`,
+        `Subscribe sekarang, sebelum tanganku berubah abu-abu.`
+      ]).map(String);
+    }
+
     const raw = await this.chat(
       `Tulis naskah narasi video pendek ${CFG.scenes} adegan berjudul "${idea}" dalam bahasa Indonesia santai. Tiap adegan 1-2 kalimat pendek. Balas HANYA array JSON berisi ${CFG.scenes} string.`,
       'ayi'
@@ -259,6 +282,42 @@ const AIPipeline = {
       'Mulai dari langkah kecil dan lakukan konsisten setiap hari.',
       'Kalau bermanfaat, simpan dan bagikan ke temanmu!'
     ]).map(String);
+  },
+
+  /* Rencana Shot otomatis untuk gaya "In This Town..." */
+  async inThisTownPlan(texts, ctx = '') {
+    const SETS = ['malam', 'kamar', 'dapur', 'jalan', 'void'];
+    const ICONS = ['bedX', 'coffee', 'zzz', 'years', 'glow', 'warn', 'door', 'sub', ''];
+    const raw = await this.chat(
+      `Kamu sutradara video pendek "In This Town..." (Roblox R6). Topik: "${ctx}".
+Untuk tiap frasa narasi di bawah, tentukan:
+- set: salah satu dari ${JSON.stringify(SETS)}
+- emo: "kaget", "horror", "sedih", atau "netral"
+- icon: salah satu dari ${JSON.stringify(ICONS)} ("sub" khusus baris terakhir jika ada kata subscribe)
+- watcher: true jika ada ancaman/monster di belakang hero, selain itu false
+- flash: "red", "white", atau "" (untuk momen kejutan/twist)
+- keywords: array maksimal 2 kata penting dari frasa itu beserta warnanya ("#ef4444" merah bahaya, "#facc15" kuning penekanan, "#22c55e" hijau twist).
+Frasa: ${JSON.stringify(texts)}.
+Balas HANYA array JSON berisi ${texts.length} objek.`,
+      'sarmain'
+    );
+    const a = this.parse(raw || '');
+    return texts.map((txt, i) => {
+      const o = a && a[i] && typeof a[i] === 'object' ? a[i] : {};
+      const isLast = i === texts.length - 1;
+      const autoKw = txt.split(/\s+/).filter(w => w.length >= 5).slice(0, 2).map((w, idx) => ({
+        word: w,
+        color: idx === 0 ? '#ef4444' : '#facc15'
+      }));
+      return {
+        set: SETS.includes(o.set) ? o.set : (i === 0 || i > 5 ? 'malam' : 'kamar'),
+        emo: o.emo || (i > 4 ? 'horror' : 'kaget'),
+        icon: isLast ? 'sub' : (ICONS.includes(o.icon) ? o.icon : (i === 0 ? 'warn' : '')),
+        watcher: typeof o.watcher === 'boolean' ? o.watcher : (i === 0 || i === 6 || i === 7),
+        flash: o.flash === 'red' || o.flash === 'white' ? o.flash : (i === 6 || i === 9 ? 'white' : ''),
+        keywords: Array.isArray(o.keywords) && o.keywords.length ? o.keywords : autoKw
+      };
+    });
   },
 
   async revise(scenes, ins) {
@@ -289,7 +348,6 @@ const AIPipeline = {
     );
   },
 
-  /* Rencana adegan kartun canvas (gratis): latar, ekspresi tokoh, dan emoji per adegan. Cadangan otomatis bila AI gagal. */
   async toonPlan(texts, ctx = '') {
     if (window.AnimDirector) return AnimDirector.plan(texts, ctx);
     const BG = ['kamar', 'kantor', 'jalan', 'malam', 'abstrak'], EM = ['senang', 'sedih', 'kaget', 'marah', 'mikir', 'netral'];
@@ -314,12 +372,9 @@ const AIPipeline = {
 
   async image(prompt, style = 'Kartun 3D') {
     const full = `${prompt}, ${STYLES[style] || ''}, vertical composition, highly detailed, sharp focus`;
-
-    // 1) AIRouter
     const ri = await routed('image', 'ikhsan', R => R.image('ikhsan', full));
     if (ri) return ri;
 
-    // 2) Pollinations: ganti model tiap percobaan (jaga-jaga model 404), berhenti bila sedang diistirahatkan
     if (freeOK('ikhsan', 'skill')) {
       const models = ['flux', 'turbo'], tries = CFG.imgTries || 1;
       for (let k = 0; k < tries && !Health.isOpen('poll:image'); k++) {
@@ -330,12 +385,9 @@ const AIPipeline = {
         if (k < tries - 1) await sleep(NET.backoff * (k + 1));
       }
     }
-
-    // 3) Latar lokal (selalu berhasil)
     return makeFallbackCanvas(prompt, style);
   },
 
-  /* Klip video AI (Bima lewat AIRouter, mis. ClassAI kling-2.6). null bila belum diatur atau gagal. */
   async clip(prompt, style = 'Kartun 3D', opt = {}) {
     const full = `${prompt}, ${STYLES[style] || ''}, vertical 9:16 video, smooth cinematic camera movement, natural motion, no on-screen text, no speech`;
     return await routed('video', 'bima', R => R.video('bima', full, opt));
@@ -353,27 +405,21 @@ const AIPipeline = {
     );
   },
 
-  /* ===== Suara natural (skill Syifa) =====
-     Naskah dipecah per kalimat -> tiap kalimat disuarakan (AI berbayar milik pengguna dulu, lalu Puter/Pollinations gratis)
-     -> hening berlebih dibuang -> digabung dengan jeda manusiawi -> waktu tiap kata dihitung untuk animasi & subtitle. */
   VOICES: {
     allfin: 'ash', rida: 'echo', ayi: 'onyx', sarmain: 'sage', ikhsan: 'alloy', bima: 'ash',
-    nurma: 'nova', syifa: 'shimmer', dewi: 'coral'
+    nurma: 'nova', syifa: 'shimmer', dewi: 'coral', kai: 'onyx', watcher: 'echo'
   },
 
-  /* Satu potong kalimat -> AudioBuffer (atau null). Urutan: AIRouter -> Puter (gpt-4o-mini-tts berinstruksi emosi, lalu bawaan) -> Pollinations audio */
   async ttsRaw(text, who, emo) {
     const ctx = this.audioCtx();
     const fem = window.PRESENTERS && PRESENTERS[who] && PRESENTERS[who].f;
     const voice = this.VOICES[who] || (fem ? 'nova' : 'onyx');
     const dec = async ab => await ctx.decodeAudioData(ab);
 
-    // 1) AIRouter (penyedia pengguna)
     const rb = await routed('voice', 'syifa', R => R.voice('syifa', text, !!fem));
     if (rb) return rb;
     if (!freeOK('syifa', 'skill')) return null;
 
-    // 2) Puter (gratis untuk pengguna): model berinstruksi dulu agar intonasi hidup
     if (window.puter && puter.ai && typeof puter.ai.txt2speech === 'function' && !Health.isOpen('puter:voice')) {
       const ins = window.NaturalVoice ? NaturalVoice.instructions(emo) : undefined;
       const opts = [
@@ -389,12 +435,11 @@ const AIPipeline = {
           const buf = await dec(await r.arrayBuffer());
           Health.ok('puter:voice');
           return buf;
-        } catch (e) { console.warn('txt2speech', o, e); }
+        } catch (e) {}
       }
       Health.fail('puter:voice', 'semua opsi suara gagal');
     }
 
-    // 3) Pollinations audio (gratis, tanpa key)
     if (!Health.isOpen('poll:voice')) {
       try {
         const u = CFG.textUrl + encodeURIComponent(text) + '?model=openai-audio&voice=' + voice;
@@ -406,15 +451,12 @@ const AIPipeline = {
         Health.ok('poll:voice');
         return buf;
       } catch (e) {
-        console.warn('pollinations audio gagal', e);
         Health.fail('poll:voice', errMsg(e));
       }
     }
     return null;
   },
 
-  /* Satu adegan -> {buf, words:[{w,t0,t1}]} atau null bila semua penyedia gagal.
-     Bila hanya sebagian kalimat berhasil, adegan tetap dipakai (kalimat gagal dilewati). */
   async voiceScene(text, who, emo = 'netral') {
     const NV = window.NaturalVoice;
     const toks = String(text).split(/\s+/).filter(Boolean);
@@ -438,12 +480,11 @@ const AIPipeline = {
     const ctx = this.audioCtx(), buf = ctx.createBuffer(1, r.pcm.length, sr);
     buf.copyToChannel(r.pcm, 0);
     const words = toks.map((w, i) => Object.assign({ w }, r.words[i] || null));
-    // kata dari kalimat yang gagal: isi dengan waktu terakhir yang diketahui agar animasi tidak error
-    let last = 0; words.forEach(x => { if (x.t0 == null) { x.t0 = last; x.t1 = last; } else last = x.t1; });
+    let last = 0;
+    words.forEach(x => { if (x.t0 == null) { x.t0 = last; x.t1 = last; } else last = x.t1; });
     return { buf, words, dur: r.duration };
   },
 
-  /* kompatibel dengan kode lama: hanya AudioBuffer */
   async voiceOne(text, who, emo) {
     const r = await this.voiceScene(text, who, emo);
     return r ? r.buf : null;

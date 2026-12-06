@@ -237,7 +237,7 @@ dialog{
   border:1px solid var(--bd);
   border-radius:22px;
   padding:20px;
-  width:min(580px,94vw);
+  width:min(600px,94vw);
   background:var(--card);
   color:var(--tx);
   box-shadow:0 24px 60px -15px rgba(0,0,0,.45)
@@ -274,11 +274,14 @@ video{width:100%;max-height:58vh;border-radius:14px;background:#090812;border:1p
 .chat-form input{flex:1;min-width:190px;padding:9px 12px;font-size:13px}
 .chat-form button{margin:0;padding:9px 15px}
 
+.thumb-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start;margin-top:10px}
+@media(max-width:520px){.thumb-grid{grid-template-columns:1fr}}
+#thumbPrev{width:100%;aspect-ratio:9/16;border-radius:14px;border:1px solid var(--bd);background:#000;display:block}
 </style></head><body>
 <header>
   <div class="brand-box">
-    <h1 class="brand-title"><span class="brand-emoji">🏢</span>ALLZA STUDIO AI<span class="ver-badge">v5.8 3D</span></h1>
-    <p>Studio 3D interaktif (putar 360° &amp; zoom) · produksi video HD otomatis.</p>
+    <h1 class="brand-title"><span class="brand-emoji">🏢</span>ALLZA STUDIO AI<span class="ver-badge">v6.0 PRO</span></h1>
+    <p>Studio 3D interaktif (putar 360° &amp; zoom) · narasi In This Town · thumbnail &amp; render 30FPS TikTok.</p>
   </div>
 </header>
 <main>
@@ -288,9 +291,28 @@ video{width:100%;max-height:58vh;border-radius:14px;background:#090812;border:1p
 </div>
 <div class="card">
  <span class="sec-label">Panel Produksi Konten</span>
- <div class="ctrl-top"><input id="topic" placeholder="Topik video, contoh: usaha barbershop"><button id="go">Mulai kerja</button></div>
- <div class="opt"><label>Gaya <select id="style"></select></label><label>Musik <select id="mood"><option value="santai">Santai</option><option value="semangat">Semangat</option><option value="tenang">Tenang</option><option value="tanpa">Tanpa musik</option></select></label><label>Teks <select id="caps"><option value="sub">Subtitle biasa</option><option value="big">Besar per kata (Shorts)</option><option value="none">Tanpa teks</option></select><button type="button" class="s" id="capPick" title="Lihat contoh bergerak semua gaya subtitle" style="margin:0 0 0 6px;padding:6px 10px;font-size:12.5px">🎨 Pratinjau</button></label><label>Klip video AI <select id="vidMode"><option value="0">Mati (hemat kredit)</option><option value="1">Adegan 1 saja</option><option value="all">Semua adegan</option></select></label></div>
+ <div class="ctrl-top"><input id="topic" placeholder="Topik video, contoh: usaha barbershop atau tidur dilarang"><button id="go">Mulai kerja</button></div>
+ <div class="opt">
+  <label>Gaya <select id="style"></select></label>
+  <label>Instrumen Musik <select id="mood">
+    <option value="santai">Santai (Akustik)</option>
+    <option value="semangat">Semangat (Upbeat)</option>
+    <option value="horror_town">Horror Tension (In This Town)</option>
+    <option value="music_box">Music Box Creepy</option>
+    <option value="gamelan">Gamelan Nusantara</option>
+    <option value="suling_sunda">Suling &amp; Angklung</option>
+    <option value="lofi_kafe">Lo-Fi Kafe / Barbershop</option>
+    <option value="roblox_8bit">Roblox 8-Bit Obby</option>
+    <option value="plot_twist">Plot Twist Dramatis</option>
+    <option value="tenang">Tenang (Ambient)</option>
+    <option value="tanpa">Tanpa musik</option>
+  </select></label>
+  <label>Teks <select id="caps"><option value="sub">Subtitle biasa</option><option value="big">Besar per kata (Shorts)</option><option value="none">Tanpa teks</option></select></label>
+  <label>Klip video AI <select id="vidMode"><option value="0">Mati (hemat kredit)</option><option value="1">Adegan 1 saja</option><option value="all">Semua adegan</option></select></label>
+ </div>
  <div class="allfin-bar">
+  <button type="button" class="s" id="ittQuickBtn">🏙️ Buat Cerita "In This Town"</button>
+  <button type="button" class="s" id="thumbBtn">🖼️ Studio Thumbnail (8 Gaya)</button>
   <button type="button" class="s" id="wakeBtn">⏰ Allfin Bangunkan Tim</button>
   <button type="button" class="s" id="aiSetBtn">⚙️ Pengaturan AI</button>
   <button type="button" class="s" id="libBtn">📁 Video Tersimpan</button>
@@ -308,7 +330,7 @@ video{width:100%;max-height:58vh;border-radius:14px;background:#090812;border:1p
      <option value="allfin">Allfin (Koordinator)</option>
      <option value="rida">Rida (Ide Konten)</option>
      <option value="ayi">Ayi (Penulis Naskah)</option>
-     <option value="sarmain">Sarmain (Storyboard)</option>
+     <option value="sarmain">Sarmain (Storyboard &amp; InThisTown)</option>
      <option value="ikhsan">Ikhsan (Gambar AI)</option>
      <option value="syifa">Syifa (Suara / Dubbing)</option>
      <option value="dewi">Dewi (Admin Kuota Veo)</option>
@@ -318,10 +340,10 @@ video{width:100%;max-height:58vh;border-radius:14px;background:#090812;border:1p
    </label>
   </div>
   <div class="chat-log" id="chatLog">
-   <div class="msg ai"><span class="who-lbl">Allfin</span>Halo! Ketik perintah atau tanya apa saja ke tim ALLZA STUDIO AI. Saya juga bisa bangunkan tim yang tidur atau santai supaya langsung siap kerja.</div>
+   <div class="msg ai"><span class="who-lbl">Allfin</span>Halo! Sekarang sudah mendukung mode narasi cepat "In This Town..." (Roblox R6 Story), 8 template Thumbnail, 10 instrumen musik + SFX otomatis, dan render 30 FPS mulus untuk TikTok.</div>
   </div>
   <form class="chat-form" id="chatForm">
-   <input id="chatInp" placeholder="Contoh: Bangun semua, kita buat konten barbershop / Ayi buatkan hook adegan 1...">
+   <input id="chatInp" placeholder="Contoh: Buat cerita In This Town tentang potong rambut dilarang...">
    <button type="submit" id="chatSend">Kirim</button>
   </form>
  </div>
@@ -332,9 +354,29 @@ video{width:100%;max-height:58vh;border-radius:14px;background:#090812;border:1p
 <textarea id="txt"></textarea><button id="ok">Setujui &amp; produksi</button><button class="s" id="toBridge" title="Salin narasi ke ElevenLabs, buat klip di generator video, lalu unggah hasilnya">🔗 Suara &amp; video lewat link</button><button class="s" id="cancelS">Batal</button></dialog>
 
 <dialog id="dV"><h2>🎬 Cek video (Allfin)</h2><video id="v" controls playsinline></video>
-<a class="btn" id="dl" download>⬇️ Unduh video</a><button id="pubBtn">🚀 Thumbnail &amp; TikTok</button><button class="s" id="veoBtn">🎥 Klip Veo (Gemini)</button><button class="s" id="closeV">Tutup</button>
+<a class="btn" id="dl" download>⬇️ Unduh video</a><button class="s" id="thumbFromVid">🖼️ Buat Thumbnail</button><button class="s" id="veoBtn">🎥 Klip Veo (Gemini)</button><button class="s" id="closeV">Tutup</button>
 <h2 style="margin-top:16px;font-size:15px">Revisi per adegan (pembawa narasi, teks, gambar)</h2><div id="rows"></div>
 <button id="rerender">Render ulang (hanya yang berubah)</button><button class="s" id="rvAll">Revisi semua dengan AI</button></dialog>
+
+<dialog id="dThumb"><h2>🖼️ Studio Thumbnail (8 Preset)</h2>
+<p style="margin:0 0 8px;font-size:13px;color:var(--mut)">Pilih gaya thumbnail, ubah teks &amp; warna aksen, lalu unduh gambar PNG resolusi tinggi.</p>
+<div class="thumb-grid">
+ <canvas id="thumbPrev" width="720" height="1280"></canvas>
+ <div>
+  <label class="sec-label">Template Thumbnail</label>
+  <select id="thPreset" style="width:100%;margin-bottom:8px"></select>
+  <label class="sec-label">Badge Sudut</label>
+  <input id="thBadge" placeholder="Contoh: DILARANG! / PARAH!!" style="margin-bottom:8px">
+  <label class="sec-label">Teks Atas</label>
+  <input id="thTop" placeholder="Contoh: DI KOTA INI..." style="margin-bottom:8px">
+  <label class="sec-label">Teks Bawah (Utama)</label>
+  <input id="thBot" placeholder="Contoh: TIDUR DILARANG!" style="margin-bottom:8px">
+  <label class="sec-label">Warna Aksen</label>
+  <input type="color" id="thCol" value="#ef4444" style="height:42px;padding:4px;margin-bottom:10px">
+  <a class="btn" id="thDl" download="thumbnail-allza.png" style="width:100%">⬇️ Unduh Thumbnail PNG</a>
+ </div>
+</div>
+<button class="s" id="thClose" style="margin-top:12px">Tutup</button></dialog>
 
 <dialog id="dLib"><h2>📁 Video Tersimpan</h2>
 <p style="margin:0 0 8px;font-size:13px;color:var(--mut)">Setiap video yang selesai dibuat tersimpan otomatis di perangkat ini (tidak dikirim ke server). <span id="libUse"></span></p>
@@ -362,105 +404,164 @@ video{width:100%;max-height:58vh;border-radius:14px;background:#090812;border:1p
 <script src="videoRenderer.js"></script>
 <script src="toonEngine.js"></script>
 <script src="videoLibrary.js"></script>
-<script src="subtitleStyles.js"></script>
-<script src="publishKit.js"></script>
 <script>if("serviceWorker"in navigator&&/^https?:$/.test(location.protocol))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
 <script>
 const $=s=>document.querySelector(s),stat=t=>$('#stat').textContent=t;
 const off=new OfficeEngine($('#o'));off.start();
 $('#resetCam').onclick=()=>off.resetCamera();
 Object.keys(STYLES).forEach(k=>$('#style').add(new Option(k,k)));
-let topic='',idea='',S=[],busy=0;let lastR=null;
+let topic='',idea='',S=[],busy=0;
 const mk=(t,i=0)=>({text:t,who:['allfin','nurma'][i%2],dT:1,dI:1,dV:1,dC:1}),GEN=k=>PRESENTERS[k].f?1:0;
-const TOON_STYLE='Animasi 2D hidup (gratis)',isToon=v=>v===TOON_STYLE||v==='Kartun flat 2D (Shorts)';
-$('#style').onchange=()=>{S.forEach(s=>{s.dI=1;s.dC=1;s.dT=1});if(isToon($('#style').value)&&!/^st-/.test($('#caps').value))$('#caps').value='sub'};
-$('#go').onclick=async()=>{topic=$('#topic').value.trim();if(!topic)return $('#topic').focus();
- AIPipeline.audioCtx();$('#go').disabled=1;$('#ideas').textContent='';off.work('allfin','Silakan, tim!');off.work('rida','Cari ide…');stat('Rida mencari ide…');
- const a=await AIPipeline.ideas(topic);off.rest('rida');off.rest('allfin');
- a.forEach(s=>{const b=document.createElement('button');b.className='idea';b.textContent=s;b.onclick=()=>pick(s);$('#ideas').append(b)});stat('Pilih satu ide.');$('#go').disabled=0};
-async function pick(s){idea=s;$('#ideas').textContent='✅ '+s;off.work('ayi','Nulis naskah…');stat('Ayi menulis naskah…');
- S=(await AIPipeline.script(s,topic)).map(mk);off.rest('ayi');openScript()}
+const TOON_STYLE='Animasi 2D hidup (gratis)',ITT_STYLE='In This Town (Roblox Story)';
+const isToon=v=>v===TOON_STYLE||v==='Kartun flat 2D (Shorts)';
+const isITT=v=>v===ITT_STYLE;
+
+$('#style').onchange=()=>{
+ S.forEach(s=>{s.dI=1;s.dC=1;s.dT=1});
+ if(isToon($('#style').value))$('#caps').value='sub';
+ if(isITT($('#style').value))$('#mood').value='horror_town';
+};
+
+$('#ittQuickBtn').onclick=async()=>{
+ $('#style').value=ITT_STYLE;
+ $('#mood').value='horror_town';
+ if(!$('#topic').value.trim())$('#topic').value='Tidur dilarang di kota ini';
+ $('#go').click();
+};
+
+$('#go').onclick=async()=>{
+ topic=$('#topic').value.trim();if(!topic)return $('#topic').focus();
+ AIPipeline.audioCtx();$('#go').disabled=1;$('#ideas').textContent='';
+ const itt=isITT($('#style').value);
+ off.work('allfin','Silakan, tim!');off.work('rida',itt?'Cari premis In This Town…':'Cari ide…');stat(itt?'Rida merancang premis "In This Town..."':'Rida mencari ide…');
+ const a=await AIPipeline.ideas(topic,itt);off.rest('rida');off.rest('allfin');
+ a.forEach(s=>{const b=document.createElement('button');b.className='idea';b.textContent=s;b.onclick=()=>pick(s);$('#ideas').append(b)});stat('Pilih satu ide.');$('#go').disabled=0;
+};
+
+async function pick(s){
+ idea=s;$('#ideas').textContent='✅ '+s;off.work('ayi','Nulis naskah…');stat('Ayi menulis naskah…');
+ const itt=isITT($('#style').value);
+ S=(await AIPipeline.script(s,topic,itt)).map((t,i)=>Object.assign(mk(t,i),itt?{who:'kai'}:{}));
+ off.rest('ayi');openScript();
+}
+
 function openScript(){$('#txt').value=S.map(s=>s.text).join('\n');off.work('allfin','Cek naskah');stat('Menunggu persetujuan naskah.');$('#dS').showModal()}
 $('#cancelS').onclick=()=>{$('#dS').close();off.rest('allfin');stat('Dibatalkan.')};
-$('#ok').onclick=async()=>{const L=$('#txt').value.split('\n').map(s=>s.trim()).filter(Boolean);if(!L.length)return;
- S=L.map((t,i)=>{const o=S[i];if(o&&o.text===t)return o;const n=mk(t,i);if(o)n.who=o.who;return n});$('#dS').close();off.rest('allfin');await produce()};
+$('#ok').onclick=async()=>{
+ const L=$('#txt').value.split('\n').map(s=>s.trim()).filter(Boolean);if(!L.length)return;
+ const itt=isITT($('#style').value);
+ S=L.map((t,i)=>{const o=S[i];if(o&&o.text===t)return o;const n=mk(t,i);if(o)n.who=o.who;else if(itt)n.who='kai';return n});
+ $('#dS').close();off.rest('allfin');await produce();
+};
+
 async function produce(){if(busy)return;busy=1;$('#rerender').disabled=1;try{
  const toon=isToon($('#style').value);
+ const itt=isITT($('#style').value);
  const T=S.filter(s=>s.dT);
- if(T.length){off.work('sarmain','Storyboard…');stat(toon?'Sarmain menyutradarai animasi sesuai naskah (gratis, digambar langsung)…':'Sarmain menyusun storyboard…');const ctx=[topic,idea].filter(Boolean).join(' - ');
-  if(toon){const p=await AIPipeline.toonPlan(T.map(s=>s.text),ctx);T.forEach((s,i)=>{s.toon=p[i];s.dT=0})}
-  else{const p=await AIPipeline.storyboard(T.map(s=>s.text),ctx);T.forEach((s,i)=>{s.prompt=p[i];s.dT=0})}off.rest('sarmain')}
- const I=toon?[]:S.filter(s=>s.dI);let n=0;
+ if(T.length){
+  off.work('sarmain','Storyboard…');
+  stat(itt?'Sarmain menyusun shot cepat & efek "In This Town..."':(toon?'Sarmain menyutradarai animasi sesuai naskah…':'Sarmain menyusun storyboard…'));
+  const ctx=[topic,idea].filter(Boolean).join(' - ');
+  if(itt){const p=await AIPipeline.inThisTownPlan(T.map(s=>s.text),ctx);T.forEach((s,i)=>{s.itt=p[i];s.dT=0;s.dI=0})}
+  else if(toon){const p=await AIPipeline.toonPlan(T.map(s=>s.text),ctx);T.forEach((s,i)=>{s.toon=p[i];s.dT=0})}
+  else{const p=await AIPipeline.storyboard(T.map(s=>s.text),ctx);T.forEach((s,i)=>{s.prompt=p[i];s.dT=0})}
+  off.rest('sarmain');
+ }
+ const I=(toon||itt)?[]:S.filter(s=>s.dI);let n=0;
  if(I.length){off.work('ikhsan','Gambar');for(const s of I){n++;off.say('ikhsan',`Gambar ${n}/${I.length}`);stat(`Ikhsan membuat gambar latar ${n}/${I.length} (${AIRouter.label('ikhsan','skill','Pollinations')})…`);s.img=await AIPipeline.image(s.prompt,$('#style').value);s.dI=0}off.rest('ikhsan')}
  const V=S.filter(s=>s.dV);n=0;
- if(V.length){off.work('syifa','Rekam suara');for(const s of V){n++;off.say('syifa',`Suara ${n}/${V.length}`);stat(`Syifa membuat suara ${n}/${V.length} (${AIRouter.label('syifa','skill','Puter.js')})…`);const vr=await AIPipeline.voiceScene(s.text,s.who,s.toon&&s.toon.emo||'netral');s.buf=vr?vr.buf:null;s.words=vr?vr.words:null;s.env=null;s.zc=null;s.dV=0}off.rest('syifa')}
- /* Klip video AI (Bima, mis. ClassAI kling-2.6): hanya adegan yang berubah; klip manual (Veo) tidak ditimpa; gagal = tetap pakai gambar latar */
+ if(V.length){off.work('syifa','Rekam suara');for(const s of V){n++;off.say('syifa',`Suara ${n}/${V.length}`);stat(`Syifa membuat suara ${n}/${V.length} (${AIRouter.label('syifa','skill','Puter.js')})…`);const vr=await AIPipeline.voiceScene(s.text,s.who,(s.itt&&s.itt.emo)||(s.toon&&s.toon.emo)||'netral');s.buf=vr?vr.buf:null;s.words=vr?vr.words:null;s.env=null;s.zc=null;s.dV=0}off.rest('syifa')}
  let vfail=0;
  const vm=$('#vidMode').value;
  if(vm!=='0'&&AIPipeline.hasClip()){const C=S.filter((s,i)=>s.dC&&(!s.clip||s.auto)&&(vm==='all'||i===0));
-  if(C.length&&confirm(`Membuat ${C.length} klip video AI akan memakai kira-kira ${(C.length*33.3).toFixed(1).replace('.',',')} jt kredit (perkiraan tarif Kling 2.6, 5 dtk, 720p). Lanjut?\n\nBatal = video dibuat dengan gambar latar saja (tanpa kredit).`)){off.work('bima','Klip video');const lab=AIRouter.label('bima','skill','AI'),sty=$('#style').value;let d=0;const q=C.slice();
+  if(C.length&&confirm(`Membuat ${C.length} klip video AI akan memakai kira-kira ${(C.length*33.3).toFixed(1).replace('.',',')} jt kredit. Lanjut?`)){off.work('bima','Klip video');const lab=AIRouter.label('bima','skill','AI'),sty=$('#style').value;let d=0;const q=C.slice();
    stat(`Bima membuat ${C.length} klip video (${lab}), bisa beberapa menit…`);
    const one=async s=>{const c=await AIPipeline.clip(s.prompt||s.text,sty);d++;
     if(s.clip&&s.clip.src&&s.clip.src.startsWith('blob:')&&(c||s.auto))URL.revokeObjectURL(s.clip.src);
     if(c){s.clip=c;s.auto=1;s.dC=0}else{if(s.auto){s.clip=null;s.auto=0}vfail++}
     off.say('bima',`Klip ${d}/${C.length}`);stat(`Bima membuat klip video ${d}/${C.length} (${lab})…`)};
    await Promise.all([0,1].map(async()=>{while(q.length)await one(q.shift())}));off.rest('bima')}}
- const miss=S.filter(s=>!s.img&&!s.clip&&!(toon&&s.toon)).length+S.filter(s=>!s.buf).length;
- off.work('bima','Render 0%');
- const{blob,ext}=await new VideoRenderer().render(S,p=>{off.say('bima','Render '+p+'%');stat('Bima merender video '+p+'%…')},{mood:$('#mood').value,caps:$('#caps').value,toon});off.rest('bima');
+ const miss=S.filter(s=>!s.img&&!s.clip&&!(toon&&s.toon)&&!(itt&&s.itt)).length+S.filter(s=>!s.buf).length;
+ off.work('bima','Render 30FPS 0%');
+ const{blob,ext}=await new VideoRenderer().render(S,p=>{off.say('bima','Render '+p+'%');stat('Bima merender video 30FPS '+p+'%…')},{mood:$('#mood').value,caps:$('#caps').value,toon,isInThisTown:itt});off.rest('bima');
  if($('#v').src&&$('#v').src.startsWith('blob:'))URL.revokeObjectURL($('#v').src);
- const url=URL.createObjectURL(blob);$('#v').src=url;lastR={blob,ext};saveToLib(blob,ext);$('#dl').href=url;$('#dl').download='allza-studio-ai.'+ext;rows();
- stat((miss?`Video jadi. ${miss} gambar/suara gagal dibuat dan diganti cadangan.`:'Video jadi!')+(vfail?` ${vfail} klip video AI gagal (tidak ditagih), adegan itu memakai gambar latar.`:''));off.work('allfin','Cek video');$('#dV').showModal();
+ const url=URL.createObjectURL(blob);$('#v').src=url;saveToLib(blob,ext);$('#dl').href=url;$('#dl').download='allza-studio-ai.'+ext;rows();
+ stat((miss?`Video jadi. ${miss} gambar/suara gagal dibuat dan diganti cadangan.`:'Video jadi (30 FPS mulus untuk TikTok)!')+(vfail?` ${vfail} klip video AI gagal.`:''));off.work('allfin','Cek video');$('#dV').showModal();
 }catch(e){console.error(e);['sarmain','ikhsan','syifa','bima'].forEach(k=>off.rest(k));stat('Gagal: '+e.message)}finally{busy=0;$('#rerender').disabled=0}}
+
 function rows(){const box=$('#rows');box.textContent='';S.forEach((s,i)=>{const r=document.createElement('div');r.className='row';
  r.innerHTML='<b>'+(i+1)+'</b><select title="Pembawa narasi"></select><input><button class="s" title="Revisi teks dengan AI">🤖</button><button class="s" title="Gambar baru">🖼️</button><span class="tag"></span>';
  const sel=r.querySelector('select'),inp=r.querySelector('input'),[bA,bI]=r.querySelectorAll('button'),tag=r.querySelector('.tag');
  Object.keys(PRESENTERS).forEach(k=>sel.add(new Option(PRESENTERS[k].n,k)));sel.value=s.who;sel.dataset.i=i;inp.value=s.text;inp.dataset.i=i;
- bA.onclick=async()=>{const q=prompt('Instruksi revisi adegan '+(i+1)+':','lebih singkat dan lebih lucu');if(!q)return;off.work('nurma','Revisi adegan '+(i+1));const t=await AIPipeline.reviseScene(inp.value,q);off.rest('nurma');if(t){inp.value=t;tag.textContent='teks baru'}else tag.textContent='AI gagal'};
+ bA.onclick=async()=>{const q=prompt('Instruksi revisi adegan '+(i+1)+':','lebih singkat dan lebih menegangkan');if(!q)return;off.work('nurma','Revisi adegan '+(i+1));const t=await AIPipeline.reviseScene(inp.value,q);off.rest('nurma');if(t){inp.value=t;tag.textContent='teks baru'}else tag.textContent='AI gagal'};
  bI.onclick=()=>{s.dI=1;s.dC=1;tag.textContent=s.auto?'gambar & klip baru':'gambar baru'};box.append(r)})}
 $('#rerender').onclick=async()=>{
  document.querySelectorAll('#rows select').forEach(sl=>{const s=S[+sl.dataset.i];if(sl.value!==s.who){if(GEN(sl.value)!==GEN(s.who))s.dV=1;s.who=sl.value}});
  document.querySelectorAll('#rows input').forEach(inp=>{const s=S[+inp.dataset.i],v=inp.value.trim();if(v&&v!==s.text){s.text=v;s.dT=1;s.dI=1;s.dV=1;s.dC=1}});
  $('#dV').close();off.rest('allfin');await produce()};
 $('#closeV').onclick=()=>{$('#dV').close();off.rest('allfin')};
-$('#rvAll').onclick=async()=>{const q=prompt('Instruksi revisi untuk seluruh naskah:','lebih lucu dan lebih singkat');if(!q)return;$('#dV').close();off.work('nurma','Merevisi…');stat('Nurma merevisi naskah…');
+$('#rvAll').onclick=async()=>{const q=prompt('Instruksi revisi untuk seluruh naskah:','lebih seru dan lebih singkat');if(!q)return;$('#dV').close();off.work('nurma','Merevisi…');stat('Nurma merevisi naskah…');
  const a=await AIPipeline.revise(S.map(s=>s.text),q);off.rest('nurma');if(a)S=a.map(mk);else stat('Revisi AI gagal, edit naskah manual.');openScript()};
 
+/* ===== Studio Thumbnail ===== */
+function initThumbStudio(){
+ const sel=$('#thPreset');sel.textContent='';
+ THUMBNAIL_PRESETS.forEach(p=>sel.add(new Option(p.name,p.id)));
+ const drawTh=()=>{
+  renderThumbnailCanvas($('#thumbPrev'),S[0]||null,$('#o'),{
+   presetId:sel.value,
+   badge:$('#thBadge').value,
+   topText:$('#thTop').value,
+   bottomText:$('#thBot').value,
+   accent:$('#thCol').value
+  });
+  $('#thDl').href=$('#thumbPrev').toDataURL('image/png');
+ };
+ sel.onchange=()=>{
+  const p=THUMBNAIL_PRESETS.find(x=>x.id===sel.value)||THUMBNAIL_PRESETS[0];
+  $('#thBadge').value=p.badge;
+  $('#thCol').value=p.accent;
+  drawTh();
+ };
+ ['#thBadge','#thTop','#thBot','#thCol'].forEach(id=>$(id).oninput=drawTh);
+ $('#thBadge').value=THUMBNAIL_PRESETS[0].badge;
+ $('#thTop').value='DI KOTA INI...';
+ $('#thBot').value=(topic||idea||'TIDUR DILARANG!').toUpperCase().slice(0,24);
+ drawTh();
+ $('#dThumb').showModal();
+}
+$('#thumbBtn').onclick=initThumbStudio;
+$('#thumbFromVid').onclick=()=>{initThumbStudio()};
+$('#thClose').onclick=()=>$('#dThumb').close();
 
-/* ===== Video Tersimpan (riwayat generate) ===== */
+/* ===== Video Tersimpan ===== */
 const fmtB=b=>b>=1048576?(b/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(b/1024))+' KB';
 async function saveToLib(blob,ext){try{
  const dur=S.reduce((a,s)=>a+sceneDur(s),0);
- await VideoLibrary.save(blob,{title:idea||topic||'Video',ext,dur,style:$('#style').value,topic,scenes:S.map(s=>({text:s.text,who:s.who,toon:s.toon||null}))});
-}catch(e){console.warn('simpan video gagal',e);stat('Video jadi, tetapi gagal disimpan ke riwayat: '+e.message)}}
+ await VideoLibrary.save(blob,{title:idea||topic||'Video',ext,dur,style:$('#style').value,topic,scenes:S.map(s=>({text:s.text,who:s.who,toon:s.toon||null,itt:s.itt||null}))});
+}catch(e){console.warn('simpan video gagal',e)}}
 let libUrl=null;const libRev=()=>{if(libUrl){URL.revokeObjectURL(libUrl);libUrl=null}};
 async function libOpen(){const box=$('#libRows');box.textContent='Memuat…';if(!$('#dLib').open)$('#dLib').showModal();
- let L=[];try{L=await VideoLibrary.list();const u=await VideoLibrary.usage();$('#libUse').textContent=`${u.count} video · ${fmtB(u.used)}`+(u.quota?` dari sekitar ${fmtB(u.quota)} tersedia`:'')}catch(e){box.textContent='Penyimpanan tidak tersedia: '+e.message;return}
- box.textContent='';if(!L.length){box.textContent='Belum ada video. Video yang selesai dibuat akan muncul di sini.';return}
+ let L=[];try{L=await VideoLibrary.list();const u=await VideoLibrary.usage();$('#libUse').textContent=`${u.count} video · ${fmtB(u.used)}`}catch(e){box.textContent='Penyimpanan tidak tersedia: '+e.message;return}
+ box.textContent='';if(!L.length){box.textContent='Belum ada video.';return}
  L.forEach(m=>{const r=document.createElement('div');r.className='row';r.style.alignItems='flex-start';
   const d=new Date(m.ts).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'});
-  r.innerHTML='<img style="width:54px;height:96px;object-fit:cover;border-radius:8px;background:#222;flex:none"><div style="flex:1;min-width:0"><b class="t" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></b><span style="font-size:11.5px;color:var(--mut)"></span><div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px"><button class="s p">▶ Putar</button><a class="btn d" style="margin:0;padding:8px 10px;font-size:12px">⬇ Unduh</a><button class="s n">✏️ Ganti nama</button><button class="s u">📝 Pakai naskah</button><button class="s k">🚀 TikTok</button><button class="s x">🗑️</button></div></div>';
+  r.innerHTML='<img style="width:54px;height:96px;object-fit:cover;border-radius:8px;background:#222;flex:none"><div style="flex:1;min-width:0"><b class="t" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></b><span style="font-size:11.5px;color:var(--mut)"></span><div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px"><button class="s p">▶ Putar</button><a class="btn d" style="margin:0;padding:8px 10px;font-size:12px">⬇ Unduh</a><button class="s n">✏️ Ganti nama</button><button class="s u">📝 Pakai naskah</button><button class="s x">🗑️</button></div></div>';
   const q=x=>r.querySelector(x);if(m.thumb)q('img').src=m.thumb;q('.t').textContent=m.title;
   q('span').textContent=d+' · '+(m.dur?Math.round(m.dur)+' dtk · ':'')+fmtB(m.size)+(m.style?' · '+m.style:'');
   q('.p').onclick=async()=>{const b=await VideoLibrary.get(m.id);if(!b)return;libRev();libUrl=URL.createObjectURL(b);const v=$('#libV');v.style.display='block';v.src=libUrl;v.play().catch(()=>{});v.scrollIntoView({block:'nearest'})};
   q('.d').onclick=async e=>{const a=e.currentTarget;if(a.href&&a.dataset.ok)return;e.preventDefault();const b=await VideoLibrary.get(m.id);if(!b)return;a.href=URL.createObjectURL(b);a.download=(m.title.replace(/[^\p{L}\p{N} ._-]/gu,'').trim()||'video')+'.'+m.ext;a.dataset.ok=1;a.click()};
   q('.n').onclick=async()=>{const t=prompt('Nama video:',m.title);if(!t||!t.trim())return;await VideoLibrary.rename(m.id,t.trim());libOpen()};
   q('.u').onclick=()=>{if(!m.scenes||!m.scenes.length)return alert('Naskah video ini tidak tersimpan.');if(busy)return alert('Tunggu proses yang berjalan selesai.');
-   topic=m.topic||'';idea=m.title;S=m.scenes.map((c,i)=>Object.assign(mk(c.text,i),{who:c.who||'allfin'}));libRev();$('#dLib').close();openScript()};
-  q('.k').onclick=async()=>{const b=await VideoLibrary.get(m.id);if(!b)return;PublishKit.open({blob:b,ext:m.ext,title:m.title,topic:m.topic,scenes:m.scenes})};
+   topic=m.topic||'';idea=m.title;S=m.scenes.map((c,i)=>Object.assign(mk(c.text,i),{who:c.who||'allfin',itt:c.itt||null}));libRev();$('#dLib').close();openScript()};
   q('.x').onclick=async()=>{if(!confirm('Hapus video "'+m.title+'" dari riwayat?'))return;await VideoLibrary.remove(m.id);libOpen()};
   box.append(r)})}
 $('#libBtn').onclick=libOpen;
 $('#libClose').onclick=()=>{libRev();$('#libV').pause();$('#dLib').close()};
 $('#dLib').addEventListener('close',()=>{libRev();$('#libV').removeAttribute('src');$('#libV').style.display='none'});
-$('#libClear').onclick=async()=>{if(!confirm('Hapus SEMUA video tersimpan? Ini tidak bisa dibatalkan.'))return;await VideoLibrary.clear();libOpen()};
+$('#libClear').onclick=async()=>{if(!confirm('Hapus SEMUA video tersimpan?'))return;await VideoLibrary.clear();libOpen()};
 
-
-/* ===== Thumbnail + caption + kirim ke TikTok (publishKit.js) ===== */
-const pubMeta=()=>({title:idea||topic||'Video',topic,scenes:S.map(s=>({text:s.text}))});
-$('#pubBtn').onclick=()=>{if(!lastR)return alert('Belum ada video yang dirender.');PublishKit.open(Object.assign({blob:lastR.blob,ext:lastR.ext},pubMeta()))};
-
-/* ===== Kuota Veo + klip manual (Dewi, Admin Kuota) ===== */
+/* ===== Kuota Veo ===== */
 const QK='kav-quota-v1',PT=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'});
 let Q=null;try{Q=JSON.parse(localStorage.getItem(QK))}catch(e){}
 if(!Q||!Q.accs)Q={accs:[{n:'Gemini Pro',lim:3,per:'day',used:0,key:''},{n:'Cadangan Plus',lim:10,per:'month',used:0,key:''}]};
@@ -491,17 +592,17 @@ $('#veoClose').onclick=()=>{$('#dVeo').close()};
 setTimeout(()=>dewiSay(),1500);
 if(window.AllwaDB&&AllwaDB.ready){const pull=async()=>{const r=await AllwaDB.loadQuota();if(r&&r.accs){Q=r;try{localStorage.setItem(QK,JSON.stringify(Q))}catch(e){}dewiSay()}};pull();AllwaDB.onAuth(u=>{if(u)pull()})}
 
-/* ===== Allfin Bangunkan Tim + Chat Interaktif dengan AI ===== */
+/* ===== Allfin Bangunkan Tim + Chat Interaktif ===== */
 const ROLES = {
-  allfin:  'Koordinator Studio (cek naskah, cek video, & membangunkan tim)',
-  rida:    'Ide & Konsep Konten Viral',
-  ayi:     'Penulis Naskah Narasi Video',
-  sarmain: 'Sutradara Storyboard & Prompt Visual/Veo',
-  ikhsan:  'Visual Artist Gambar AI (Pollinations)',
-  syifa:   'Voiceover & Dubbing Suara (Puter.js)',
-  dewi:    'Admin Kuota Veo & Klip Manual',
-  bima:    'Video Editor & Renderer MP4/WebM',
-  nurma:   'Revisi Naskah & Penyempurnaan Adegan'
+  allfin: 'Koordinator Studio',
+  rida: 'Ide & Konsep Konten Viral',
+  ayi: 'Penulis Naskah Narasi Video & In This Town',
+  sarmain: 'Sutradara Storyboard & InThisTown R6',
+  ikhsan: 'Visual Artist Gambar AI',
+  syifa: 'Voiceover & Dubbing Suara',
+  dewi: 'Admin Kuota Veo',
+  bima: 'Video Editor & Renderer 30FPS',
+  nurma: 'Revisi Naskah & Penyempurnaan Adegan'
 };
 
 function appendChat(sender, text, isMe = false) {
@@ -522,20 +623,9 @@ $('#wakeBtn').onclick = async () => {
   AIPipeline.audioCtx();
   $('#wakeBtn').disabled = 1;
   $('#wakeStat').textContent = 'Allfin sedang membangunkan tim...';
-  if (typeof off.wakeAll === 'function') {
-    off.wakeAll('Ayo bangun & siap kerja!');
-  } else {
-    off.work('allfin', 'Bangun semua, siap kerja!');
-    ['rida','ayi','sarmain','ikhsan','syifa','dewi','bima','nurma'].forEach((id, k) => {
-      setTimeout(() => { off.work(id, 'Sudah bangun!'); setTimeout(() => off.rest(id), 2200); }, 250 * k);
-    });
-  }
-  appendChat('Allfin', 'Pagi/siang tim! Ayo bangun semuanya—kita siapkan produksi konten di ALLZA STUDIO AI. Siapa yang sudah siap?', false);
-  setTimeout(() => {
-    off.rest('allfin');
-    $('#wakeStat').textContent = 'Tim sudah dibangunkan oleh Allfin.';
-    $('#wakeBtn').disabled = 0;
-  }, 2400);
+  if (typeof off.wakeAll === 'function') off.wakeAll('Ayo bangun & siap kerja!');
+  appendChat('Allfin', 'Ayo bangun semua! Tim ALLZA STUDIO AI sudah siap produksi.', false);
+  setTimeout(() => { $('#wakeStat').textContent = 'Tim sudah dibangunkan.'; $('#wakeBtn').disabled = 0; }, 2200);
 };
 
 $('#chatForm').onsubmit = async (ev) => {
@@ -549,33 +639,24 @@ $('#chatForm').onsubmit = async (ev) => {
   inp.value = '';
   appendChat('Kamu → ' + targetName, msg, true);
 
-  const lower = msg.toLowerCase();
-  const wantsWake = /bangun|bangunin|tidur|kerja|mulai/.test(lower);
-  if (wantsWake && (target === 'allfin' || /semua|tim|semuanya/.test(lower))) {
-    if (typeof off.wakeAll === 'function') off.wakeAll('Bangun & kerja!');
+  if (/in this town|dilarang|roblox/i.test(msg)) {
+    $('#style').value = ITT_STYLE;
+    $('#mood').value = 'horror_town';
   }
 
   $('#chatSend').disabled = 1;
   off.work(target, 'Membalas chat…');
-  $('#stat').textContent = targetName + ' sedang membalas chat...';
-
-  const sysPrompt = `Kamu adalah ${targetName} di tim "ALLZA STUDIO AI", peranmu: ${ROLES[target] || 'Anggota Tim AI'}. Balas singkat (maksimal 2-3 kalimat), ramah, membantu, dan natural dalam bahasa Indonesia santai. Pesan dari user: "${msg}"`;
+  const sysPrompt = `Kamu adalah ${targetName} di tim "ALLZA STUDIO AI", peranmu: ${ROLES[target] || 'Anggota Tim AI'}. Balas singkat (maksimal 2-3 kalimat), ramah, dan natural dalam bahasa Indonesia. Pesan dari user: "${msg}"`;
   let reply = await AIPipeline.chat(sysPrompt, target);
-  if (!reply || !String(reply).trim()) {
-    reply = wantsWake
-      ? `Siap! Tim sudah bangun dan standby untuk bantu tugas di bagian ${ROLES[target] || 'studio'}.`
-      : `Oke, pesanmu sudah diterima bagian ${ROLES[target] || 'studio'}. Ada topik atau revisi tertentu yang mau dikerjakan?`;
-  }
+  if (!reply || !String(reply).trim()) reply = `Siap! Bagian ${ROLES[target]} siap membantu.`;
   reply = String(reply).trim().replace(/^["']+|["']+$/g, '');
 
   off.say(target, 'Siap!');
   appendChat(targetName, reply, false);
   setTimeout(() => off.rest(target), 2200);
-  $('#stat').textContent = targetName + ' membalas chat.';
   $('#chatSend').disabled = 0;
 };
 
-/* ===== Hook untuk bridge.js (Studio Sambung) ===== */
 window.AllwaApp={get S(){return S},set S(v){S=v},get topic(){return topic},set topic(v){topic=v},get idea(){return idea},set idea(v){idea=v},get busy(){return busy},mk,produce,openScript,isToon,TOON_STYLE,off};
 </script>
 <script src="bridge.js"></script></body></html>
